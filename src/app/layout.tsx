@@ -5,6 +5,9 @@ export const metadata: Metadata = {
   title: "Mindful English Ecosystem | MindfulTalk AI",
   description:
     "Calm, anxiety-free English communication coaching with real-time pragmatic politeness analysis, mindful pause training, and cultural flashcards.",
+  icons: {
+    icon: "/icon.png",
+  },
 };
 
 export default function RootLayout({
