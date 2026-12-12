@@ -6,6 +6,27 @@ const STORAGE_KEY = "mindful_english_ecosystem_v1";
 export const DEFAULT_ECOSYSTEM_STATE: MindfulEcosystemState = {
   masteredFlashcardIds: ["fc-request-1", "fc-disagree-1"],
   favoriteQuoteIds: ["quote-mandela-1", "quote-nguyen-hien-le-1"],
+  customDecks: [
+    {
+      id: "deck-starter-1",
+      name: "My Everyday Phrases",
+      description: "Personal expressions I want to remember for class and work.",
+      tag: "Everyday",
+      createdAt: "2026-12-12T00:00:00.000Z",
+    },
+  ],
+  customFlashcards: [
+    {
+      id: "custom-card-1",
+      deckId: "deck-starter-1",
+      front: "Could you possibly spare a minute to look over this?",
+      back: "Polite, low-pressure way to ask a teacher or teammate for quick feedback.",
+      exampleOrNote: "Great opener after class or in a quick message.",
+      registerOrCategory: "Formal-Diplomatic",
+      mastered: false,
+      createdAt: "2026-12-12T00:00:00.000Z",
+    },
+  ],
   confidenceLogs: DEFAULT_CONFIDENCE_LOGS,
   totalPoliteExpressionsUsed: 12,
   pauseSessionsCompleted: 4,
@@ -27,6 +48,12 @@ export function loadEcosystemState(): MindfulEcosystemState {
       favoriteQuoteIds: Array.isArray(parsed.favoriteQuoteIds)
         ? parsed.favoriteQuoteIds
         : DEFAULT_ECOSYSTEM_STATE.favoriteQuoteIds,
+      customDecks: Array.isArray(parsed.customDecks)
+        ? parsed.customDecks
+        : DEFAULT_ECOSYSTEM_STATE.customDecks,
+      customFlashcards: Array.isArray(parsed.customFlashcards)
+        ? parsed.customFlashcards
+        : DEFAULT_ECOSYSTEM_STATE.customFlashcards,
       confidenceLogs: Array.isArray(parsed.confidenceLogs)
         ? parsed.confidenceLogs
         : DEFAULT_ECOSYSTEM_STATE.confidenceLogs,
@@ -86,6 +113,12 @@ export function parseImportedState(jsonText: string): MindfulEcosystemState | nu
       favoriteQuoteIds: Array.isArray(candidate.favoriteQuoteIds)
         ? candidate.favoriteQuoteIds
         : [],
+      customDecks: Array.isArray(candidate.customDecks)
+        ? candidate.customDecks
+        : DEFAULT_ECOSYSTEM_STATE.customDecks,
+      customFlashcards: Array.isArray(candidate.customFlashcards)
+        ? candidate.customFlashcards
+        : DEFAULT_ECOSYSTEM_STATE.customFlashcards,
       confidenceLogs: candidate.confidenceLogs,
       totalPoliteExpressionsUsed: Number(candidate.totalPoliteExpressionsUsed) || 0,
       pauseSessionsCompleted: Number(candidate.pauseSessionsCompleted) || 0,

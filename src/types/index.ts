@@ -182,9 +182,30 @@ export interface AccentPreset {
   culturalTip: string;
 }
 
+export interface StudyDeck {
+  id: string;
+  name: string;
+  description: string;
+  tag: string;
+  createdAt: string;
+}
+
+export interface CustomFlashcard {
+  id: string;
+  deckId: string;
+  front: string;
+  back: string;
+  exampleOrNote?: string;
+  registerOrCategory: string;
+  mastered: boolean;
+  createdAt: string;
+}
+
 export interface MindfulEcosystemState {
   masteredFlashcardIds: string[];
   favoriteQuoteIds?: string[];
+  customDecks?: StudyDeck[];
+  customFlashcards?: CustomFlashcard[];
   confidenceLogs: ConfidenceLogEntry[];
   totalPoliteExpressionsUsed: number;
   pauseSessionsCompleted: number;

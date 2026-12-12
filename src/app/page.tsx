@@ -18,9 +18,11 @@ import {
 import {
   AccentPresetId,
   ConfidenceLogEntry,
+  CustomFlashcard,
   MindfulEcosystemState,
   NavTab,
   ScenarioId,
+  StudyDeck,
 } from "@/types";
 
 export default function HomePage() {
@@ -134,6 +136,106 @@ export default function HomePage() {
     setActiveTab("confidence-coach");
   };
 
+  const handleAddDeck = (
+    deck: Omit<StudyDeck, "id" | "createdAt">
+  ): StudyDeck => {
+    const newDeck: StudyDeck = {
+      id: `deck-${Date.now()}`,
+      createdAt: new Date().toISOString(),
+      ...deck,
+    };
+    setState((prev) => ({
+      ...prev,
+      customDecks: [...(prev.customDecks ?? []), newDeck],
+    }));
+    showToast(`Created library "${newDeck.name}".`);
+    return newDeck;
+  };
+
+  const handleRenameDeck = (deckId: string, name: string) => {
+    setState((prev) => ({
+      ...prev,
+      customDecks: (prev.customDecks ?? []).map((d) =>
+        d.id === deckId ? { ...d, name } : d
+      ),
+    }));
+  };
+
+  const handleDeleteDeck = (deckId: string) => {
+    setState((prev) => ({
+      ...prev,
+      customDecks: (prev.customDecks ?? []).filter((d) => d.id !== deckId),
+      customFlashcards: (prev.customFlashcards ?? []).filter(
+        (c) => c.deckId !== deckId
+      ),
+    }));
+    showToast("Deleted study library.");
+  };
+
+  const handleAddCustomCard = (
+    card: Omit<CustomFlashcard, "id" | "createdAt" | "mastered">
+  ) => {
+    const newCard: CustomFlashcard = {
+      id: `custom-${Date.now()}`,
+      mastered: false,
+      createdAt: new Date().toISOString(),
+      ...card,
+    };
+    setState((prev) => ({
+      ...prev,
+      customFlashcards: [newCard, ...(prev.customFlashcards ?? [])],
+    }));
+    showToast("Added custom flashcard.");
+  };
+
+  const handleImportCustomCards = (
+    cards: Omit<CustomFlashcard, "id" | "createdAt" | "mastered">[]
+  ) => {
+    const now = Date.now();
+    const newCards: CustomFlashcard[] = cards.map((card, idx) => ({
+      id: `custom-${now}-${idx}`,
+      mastered: false,
+      createdAt: new Date().toISOString(),
+      ...card,
+    }));
+    setState((prev) => ({
+      ...prev,
+      customFlashcards: [...newCards, ...(prev.customFlashcards ?? [])],
+    }));
+    showToast(`Imported ${newCards.length} flashcards.`);
+  };
+
+  const handleUpdateCustomCard = (
+    cardId: string,
+    updates: Partial<Omit<CustomFlashcard, "id" | "createdAt">>
+  ) => {
+    setState((prev) => ({
+      ...prev,
+      customFlashcards: (prev.customFlashcards ?? []).map((c) =>
+        c.id === cardId ? { ...c, ...updates } : c
+      ),
+    }));
+    showToast("Updated flashcard.");
+  };
+
+  const handleDeleteCustomCard = (cardId: string) => {
+    setState((prev) => ({
+      ...prev,
+      customFlashcards: (prev.customFlashcards ?? []).filter(
+        (c) => c.id !== cardId
+      ),
+    }));
+  };
+
+  const handleToggleCustomCardMastered = (cardId: string) => {
+    setState((prev) => ({
+      ...prev,
+      customFlashcards: (prev.customFlashcards ?? []).map((c) =>
+        c.id === cardId ? { ...c, mastered: !c.mastered } : c
+      ),
+    }));
+  };
+
   const handleAddConfidenceLog = (
     entry: Omit<ConfidenceLogEntry, "id" | "date" | "label">
   ) => {
@@ -203,9 +305,19 @@ export default function HomePage() {
       {activeTab === "flashcards" && (
         <CulturalFlashcards
           masteredIds={state.masteredFlashcardIds}
+          customDecks={state.customDecks ?? []}
+          customFlashcards={state.customFlashcards ?? []}
           accentId={state.selectedAccentId ?? "us-warm"}
           speechRate={state.speechRate ?? 1.0}
           onToggleMastered={handleToggleMastered}
+          onAddDeck={handleAddDeck}
+          onRenameDeck={handleRenameDeck}
+          onDeleteDeck={handleDeleteDeck}
+          onAddCustomCard={handleAddCustomCard}
+          onImportCustomCards={handleImportCustomCards}
+          onUpdateCustomCard={handleUpdateCustomCard}
+          onDeleteCustomCard={handleDeleteCustomCard}
+          onToggleCustomCardMastered={handleToggleCustomCardMastered}
           onPracticeInStudio={(scenarioId, opener, strategyLabel) => {
             setState((prev) => ({ ...prev, lastScenarioId: scenarioId }));
             setStrategyBanner(`Pragmatic Focus: ${strategyLabel}`);

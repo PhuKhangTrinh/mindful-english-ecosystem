@@ -13,7 +13,10 @@ import {
   Sparkles,
   ArrowRight,
   Globe,
+  FolderHeart,
+  Layers,
 } from "lucide-react";
+import PersonalStudyLibraries from "@/components/PersonalStudyLibraries";
 import {
   ACCENT_PRESETS,
   FLASHCARDS,
@@ -22,16 +25,35 @@ import {
 import { speakText } from "@/lib/speech";
 import {
   AccentPresetId,
+  CustomFlashcard,
   FlashcardCategory,
   PolitenessRegister,
   ScenarioId,
+  StudyDeck,
 } from "@/types";
 
 interface CulturalFlashcardsProps {
   masteredIds: string[];
+  customDecks: StudyDeck[];
+  customFlashcards: CustomFlashcard[];
   accentId?: AccentPresetId;
   speechRate?: 0.85 | 1.0;
   onToggleMastered: (id: string) => void;
+  onAddDeck: (deck: Omit<StudyDeck, "id" | "createdAt">) => StudyDeck;
+  onRenameDeck: (deckId: string, name: string) => void;
+  onDeleteDeck: (deckId: string) => void;
+  onAddCustomCard: (
+    card: Omit<CustomFlashcard, "id" | "createdAt" | "mastered">
+  ) => void;
+  onImportCustomCards: (
+    cards: Omit<CustomFlashcard, "id" | "createdAt" | "mastered">[]
+  ) => void;
+  onUpdateCustomCard: (
+    cardId: string,
+    updates: Partial<Omit<CustomFlashcard, "id" | "createdAt">>
+  ) => void;
+  onDeleteCustomCard: (cardId: string) => void;
+  onToggleCustomCardMastered: (cardId: string) => void;
   onPracticeInStudio?: (
     scenarioId: ScenarioId,
     opener: string,
@@ -64,11 +86,24 @@ const REGISTER_BADGE_STYLE: Record<PolitenessRegister, string> = {
 
 export default function CulturalFlashcards({
   masteredIds,
+  customDecks,
+  customFlashcards,
   accentId = "us-warm",
   speechRate = 1.0,
   onToggleMastered,
+  onAddDeck,
+  onRenameDeck,
+  onDeleteDeck,
+  onAddCustomCard,
+  onImportCustomCards,
+  onUpdateCustomCard,
+  onDeleteCustomCard,
+  onToggleCustomCardMastered,
   onPracticeInStudio,
 }: CulturalFlashcardsProps) {
+  const [studyMode, setStudyMode] = useState<"built-in" | "personal">(
+    "built-in"
+  );
   const [category, setCategory] = useState<"All" | FlashcardCategory>("All");
   const [registerFilter, setRegisterFilter] = useState<
     "All" | PolitenessRegister
@@ -147,6 +182,49 @@ export default function CulturalFlashcards({
         </div>
       </div>
 
+      {/* Mode Switcher: Built-in Pragmatics vs Personal Study Libraries */}
+      <div className="flex flex-wrap gap-2 bg-white p-2 rounded-2xl border border-sage-200 shadow-soft w-fit">
+        <button
+          onClick={() => setStudyMode("built-in")}
+          className={`inline-flex items-center gap-2 px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold transition ${
+            studyMode === "built-in"
+              ? "bg-sage-600 text-white shadow-soft"
+              : "text-slate-700 hover:bg-sage-50"
+          }`}
+        >
+          <Layers className="w-4 h-4" />
+          Built-in Pragmatics &amp; Phrase Bank
+        </button>
+        <button
+          onClick={() => setStudyMode("personal")}
+          className={`inline-flex items-center gap-2 px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold transition ${
+            studyMode === "personal"
+              ? "bg-sage-600 text-white shadow-soft"
+              : "text-slate-700 hover:bg-sage-50"
+          }`}
+        >
+          <FolderHeart className="w-4 h-4" />
+          Personal Study Libraries ({customFlashcards.length})
+        </button>
+      </div>
+
+      {studyMode === "personal" ? (
+        <PersonalStudyLibraries
+          decks={customDecks}
+          cards={customFlashcards}
+          accentId={accentId}
+          speechRate={speechRate}
+          onAddDeck={onAddDeck}
+          onRenameDeck={onRenameDeck}
+          onDeleteDeck={onDeleteDeck}
+          onAddCard={onAddCustomCard}
+          onImportCards={onImportCustomCards}
+          onUpdateCard={onUpdateCustomCard}
+          onDeleteCard={onDeleteCustomCard}
+          onToggleMastered={onToggleCustomCardMastered}
+        />
+      ) : (
+        <>
       {/* Category Filter */}
       <div className="flex flex-wrap gap-2">
         {CATEGORIES.map((cat) => (
@@ -496,6 +574,8 @@ export default function CulturalFlashcards({
           ))}
         </div>
       </section>
+        </>
+      )}
     </div>
   );
 }
