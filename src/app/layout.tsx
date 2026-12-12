@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import "./globals.css";
 
-export const metadata: Metadata = {
+export const metadata: Metadata = {icons: { icon: "/icon.png" }
   title: "Mindful English Ecosystem | MindfulTalk AI",
   description:
     "Calm, anxiety-free English communication coaching with real-time pragmatic politeness analysis, mindful pause training, and cultural flashcards.",
