@@ -1,0 +1,228 @@
+"use client";
+
+import React, { useEffect, useState } from "react";
+import NavigationShell from "@/components/NavigationShell";
+import MindfulConfidenceCoach from "@/components/MindfulConfidenceCoach";
+import MindfulTalkStudio from "@/components/MindfulTalkStudio";
+import CulturalFlashcards from "@/components/CulturalFlashcards";
+import PauseTimerEbook from "@/components/PauseTimerEbook";
+import ConfidenceTracker from "@/components/ConfidenceTracker";
+import {
+  DEFAULT_ECOSYSTEM_STATE,
+  exportStateAsJson,
+  loadEcosystemState,
+  parseImportedState,
+  saveEcosystemState,
+} from "@/lib/storage";
+import {
+  AccentPresetId,
+  ConfidenceLogEntry,
+  MindfulEcosystemState,
+  NavTab,
+  ScenarioId,
+} from "@/types";
+
+export default function HomePage() {
+  const [activeTab, setActiveTab] = useState<NavTab>("studio");
+  const [state, setState] = useState<MindfulEcosystemState>(
+    DEFAULT_ECOSYSTEM_STATE
+  );
+  const [hydrated, setHydrated] = useState(false);
+  const [strategyBanner, setStrategyBanner] = useState<string | null>(null);
+  const [practiceOpener, setPracticeOpener] = useState<string | null>(null);
+  const [coachIncomingText, setCoachIncomingText] = useState<string | null>(
+    null
+  );
+  const [toast, setToast] = useState<string | null>(null);
+
+  useEffect(() => {
+    setState(loadEcosystemState());
+    setHydrated(true);
+  }, []);
+
+  useEffect(() => {
+    if (hydrated) {
+      saveEcosystemState(state);
+    }
+  }, [state, hydrated]);
+
+  const showToast = (msg: string) => {
+    setToast(msg);
+    setTimeout(() => setToast(null), 3200);
+  };
+
+  const handleExportJson = () => {
+    const json = exportStateAsJson(state);
+    const blob = new Blob([json], { type: "application/json" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `mindful-english-progress-${new Date()
+      .toISOString()
+      .slice(0, 10)}.json`;
+    a.click();
+    URL.revokeObjectURL(url);
+    showToast("Exported your Mindful English progress as JSON.");
+  };
+
+  const handleImportJson = async (file: File) => {
+    try {
+      const text = await file.text();
+      const imported = parseImportedState(text);
+      if (!imported) {
+        showToast("Invalid JSON backup file.");
+        return;
+      }
+      setState(imported);
+      showToast("Imported your progress successfully.");
+    } catch {
+      showToast("Could not read that JSON file.");
+    }
+  };
+
+  const handleScenarioChange = (id: ScenarioId) => {
+    setStrategyBanner(null);
+    setState((prev) => ({ ...prev, lastScenarioId: id }));
+  };
+
+  const handlePolitePracticed = () => {
+    setState((prev) => ({
+      ...prev,
+      totalPoliteExpressionsUsed: prev.totalPoliteExpressionsUsed + 1,
+    }));
+  };
+
+  const handleToggleMastered = (id: string) => {
+    setState((prev) => {
+      const exists = prev.masteredFlashcardIds.includes(id);
+      return {
+        ...prev,
+        masteredFlashcardIds: exists
+          ? prev.masteredFlashcardIds.filter((item) => item !== id)
+          : [...prev.masteredFlashcardIds, id],
+      };
+    });
+  };
+
+  const handleCompletePauseSession = () => {
+    setState((prev) => ({
+      ...prev,
+      pauseSessionsCompleted: prev.pauseSessionsCompleted + 1,
+    }));
+  };
+
+  const handleLaunchPracticeFromEbook = (
+    scenarioId: ScenarioId,
+    strategyPrompt: string
+  ) => {
+    setState((prev) => ({ ...prev, lastScenarioId: scenarioId }));
+    setStrategyBanner(strategyPrompt);
+    setActiveTab("studio");
+  };
+
+  const handleLaunchFromConfidenceCoach = (
+    scenarioId: ScenarioId,
+    goal: string,
+    opener: string
+  ) => {
+    setState((prev) => ({ ...prev, lastScenarioId: scenarioId }));
+    setStrategyBanner(`Calm Goal: ${goal}`);
+    setPracticeOpener(opener);
+    setActiveTab("studio");
+  };
+
+  const handleReflectInConfidenceCoach = (text: string) => {
+    setCoachIncomingText(text);
+    setActiveTab("confidence-coach");
+  };
+
+  const handleAddConfidenceLog = (
+    entry: Omit<ConfidenceLogEntry, "id" | "date" | "label">
+  ) => {
+    const now = new Date();
+    const dayLabel = now.toLocaleDateString("en-US", { weekday: "short" });
+    const newEntry: ConfidenceLogEntry = {
+      id: `log-${Date.now()}`,
+      date: now.toISOString().slice(0, 10),
+      label: dayLabel,
+      ...entry,
+    };
+    setState((prev) => ({
+      ...prev,
+      confidenceLogs: [...prev.confidenceLogs, newEntry],
+    }));
+  };
+
+  return (
+    <NavigationShell
+      activeTab={activeTab}
+      onSelectTab={setActiveTab}
+      onExportJson={handleExportJson}
+      onImportJson={handleImportJson}
+      politeCount={
+        state.totalPoliteExpressionsUsed + state.masteredFlashcardIds.length
+      }
+    >
+      {toast && (
+        <div className="fixed top-4 right-4 z-50 bg-slate-900 text-white text-xs font-medium px-4 py-2.5 rounded-xl shadow-calm">
+          {toast}
+        </div>
+      )}
+
+      {activeTab === "confidence-coach" && (
+        <MindfulConfidenceCoach
+          scenarioId={state.lastScenarioId}
+          accentId={state.selectedAccentId ?? "us-warm"}
+          speechRate={state.speechRate ?? 1.0}
+          incomingText={coachIncomingText}
+          onClearIncomingText={() => setCoachIncomingText(null)}
+          onLaunchPractice={handleLaunchFromConfidenceCoach}
+        />
+      )}
+
+      {activeTab === "studio" && (
+        <MindfulTalkStudio
+          scenarioId={state.lastScenarioId}
+          accentId={state.selectedAccentId ?? "us-warm"}
+          speechRate={state.speechRate ?? 1.0}
+          strategyBanner={strategyBanner}
+          initialOpener={practiceOpener}
+          onClearInitialOpener={() => setPracticeOpener(null)}
+          onScenarioChange={handleScenarioChange}
+          onAccentChange={(accentId: AccentPresetId) =>
+            setState((prev) => ({ ...prev, selectedAccentId: accentId }))
+          }
+          onSpeechRateChange={(rate: 0.85 | 1.0) =>
+            setState((prev) => ({ ...prev, speechRate: rate }))
+          }
+          onPoliteExpressionPracticed={handlePolitePracticed}
+          onReflectInConfidenceCoach={handleReflectInConfidenceCoach}
+        />
+      )}
+
+      {activeTab === "flashcards" && (
+        <CulturalFlashcards
+          masteredIds={state.masteredFlashcardIds}
+          onToggleMastered={handleToggleMastered}
+        />
+      )}
+
+      {activeTab === "pause-ebook" && (
+        <PauseTimerEbook
+          onLaunchPractice={handleLaunchPracticeFromEbook}
+          onCompletePauseSession={handleCompletePauseSession}
+        />
+      )}
+
+      {activeTab === "tracker" && (
+        <ConfidenceTracker
+          logs={state.confidenceLogs}
+          totalPoliteExpressions={state.totalPoliteExpressionsUsed}
+          masteredFlashcardsCount={state.masteredFlashcardIds.length}
+          pauseSessionsCompleted={state.pauseSessionsCompleted}
+          onAddLog={handleAddConfidenceLog}
+        />
+      )}
+    </NavigationShell>
+  );
+}
