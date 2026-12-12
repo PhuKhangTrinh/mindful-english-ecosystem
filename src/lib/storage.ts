@@ -5,6 +5,7 @@ const STORAGE_KEY = "mindful_english_ecosystem_v1";
 
 export const DEFAULT_ECOSYSTEM_STATE: MindfulEcosystemState = {
   masteredFlashcardIds: ["fc-request-1", "fc-disagree-1"],
+  favoriteQuoteIds: ["quote-mandela-1", "quote-nguyen-hien-le-1"],
   confidenceLogs: DEFAULT_CONFIDENCE_LOGS,
   totalPoliteExpressionsUsed: 12,
   pauseSessionsCompleted: 4,
@@ -23,6 +24,9 @@ export function loadEcosystemState(): MindfulEcosystemState {
       masteredFlashcardIds: Array.isArray(parsed.masteredFlashcardIds)
         ? parsed.masteredFlashcardIds
         : DEFAULT_ECOSYSTEM_STATE.masteredFlashcardIds,
+      favoriteQuoteIds: Array.isArray(parsed.favoriteQuoteIds)
+        ? parsed.favoriteQuoteIds
+        : DEFAULT_ECOSYSTEM_STATE.favoriteQuoteIds,
       confidenceLogs: Array.isArray(parsed.confidenceLogs)
         ? parsed.confidenceLogs
         : DEFAULT_ECOSYSTEM_STATE.confidenceLogs,
@@ -78,6 +82,9 @@ export function parseImportedState(jsonText: string): MindfulEcosystemState | nu
     return {
       masteredFlashcardIds: Array.isArray(candidate.masteredFlashcardIds)
         ? candidate.masteredFlashcardIds
+        : [],
+      favoriteQuoteIds: Array.isArray(candidate.favoriteQuoteIds)
+        ? candidate.favoriteQuoteIds
         : [],
       confidenceLogs: candidate.confidenceLogs,
       totalPoliteExpressionsUsed: Number(candidate.totalPoliteExpressionsUsed) || 0,

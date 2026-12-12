@@ -1,105 +1,188 @@
-import { PolitenessAnalysis, ScenarioId } from "@/types";
+import { FlashcardCategory, PolitenessAnalysis, ScenarioId } from "@/types";
 
 interface BluntPattern {
   regex: RegExp;
   flag: string;
+  speechActCategory: FlashcardCategory;
   nuance: string;
   casual: { phrase: string; softeningWords: string[] };
+  neutral: { phrase: string; softeningWords: string[] };
   formal: { phrase: string; softeningWords: string[] };
 }
 
 const BLUNT_PATTERNS: BluntPattern[] = [
   {
-    regex: /\b(give me|send me|hand me|show me)\b/i,
+    regex: /\b(give me|send me|hand me|show me|help me)\b/i,
     flag: "Direct imperative command",
+    speechActCategory: "Making Requests",
     nuance:
-      "Starting with a bare imperative ('Give me / Send me') can sound demanding in English. Adding a modal ('could you') or time cushion ('when you get a chance') signals respect.",
+      "Starting with a bare imperative ('Give me / Help me') can sound demanding in English. Adding an indirect modal ('Could you possibly', 'Would you mind', or 'I was wondering if') preserves the listener's autonomy.",
     casual: {
-      phrase: "Hey, could you send that over when you get a chance?",
-      softeningWords: ["could you", "when you get a chance"],
+      phrase: "Could you possibly give me a hand with this when you're free?",
+      softeningWords: ["Could you possibly", "give me a hand"],
+    },
+    neutral: {
+      phrase: "Would you mind walking me through that part whenever you have a moment?",
+      softeningWords: ["Would you mind", "walking me through"],
     },
     formal: {
-      phrase: "Would you mind sharing that with me whenever it's convenient?",
-      softeningWords: ["Would you mind", "whenever it's convenient"],
+      phrase: "I was wondering if you could spare a few minutes to share that with me?",
+      softeningWords: ["I was wondering if", "spare a few minutes"],
     },
   },
   {
-    regex: /\b(you're wrong|that's wrong|no,|disagree|bad idea|terrible idea|makes no sense)\b/i,
+    regex: /\b(you're wrong|that's wrong|no,|disagree|bad idea|terrible idea|makes no sense|won't work)\b/i,
     flag: "Unbuffered disagreement",
+    speechActCategory: "Disagreeing Politely",
     nuance:
-      "Flatly rejecting someone's point ('You're wrong' / 'No') can create defensiveness. Validating their perspective first ('I see your point, though...') keeps the conversation collaborative.",
+      "Flatly rejecting someone's point ('You're wrong' / 'Won't work') is a face-threatening act. Validating their perspective first ('I see where you're coming from, though...') keeps the conversation collaborative.",
     casual: {
-      phrase: "I see where you're coming from, though I'm wondering if we could try another angle.",
-      softeningWords: ["I see where you're coming from", "though", "I'm wondering if"],
+      phrase: "I see where you're coming from, though I look at it a bit differently...",
+      softeningWords: ["I see where you're coming from", "though", "a bit differently"],
+    },
+    neutral: {
+      phrase: "That's a fair point; however, we might also want to consider another angle.",
+      softeningWords: ["fair point", "however", "might also"],
     },
     formal: {
-      phrase: "That's an interesting perspective; however, I wonder if we might also consider an alternative.",
-      softeningWords: ["interesting perspective", "however", "I wonder if we might"],
+      phrase: "Respectfully, I have a slightly different take on this.",
+      softeningWords: ["Respectfully", "slightly different take"],
     },
   },
   {
-    regex: /\b(extend|deadline|more time|extra days)\b/i,
-    flag: "Direct deadline request",
+    regex: /\b(stop talking|shut up|wait a minute|listen to me|hold on|off topic)\b/i,
+    flag: "Abrupt interruption",
+    speechActCategory: "Interrupting & Holding Floor",
     nuance:
-      "When asking a teacher or lead for more time, framing it as a tentative question ('I was wondering if it might be possible...') shows awareness of their schedule.",
+      "Cutting someone off abruptly can feel jarring. Briefly acknowledging the interruption ('Sorry to jump in') and framing your entry as building on their point keeps group flow smooth.",
     casual: {
-      phrase: "Hey, would it be okay if I took an extra day or two to polish this?",
-      softeningWords: ["would it be okay if", "polish this"],
+      phrase: "Sorry to jump in, but just to add onto that...",
+      softeningWords: ["Sorry to jump in", "just to add onto"],
+    },
+    neutral: {
+      phrase: "Before we move on, could I chime in for a second?",
+      softeningWords: ["Before we move on", "could I chime in", "for a second"],
     },
     formal: {
-      phrase: "I was wondering if it might be possible to have a brief extension until Friday so I can submit my best work.",
-      softeningWords: ["I was wondering if", "might be possible", "brief"],
+      phrase: "Excuse me for interrupting—may I quickly clarify one thing?",
+      softeningWords: ["Excuse me for interrupting", "may I quickly"],
     },
   },
   {
-    regex: /\b(don't understand|don't get it|speak slower|repeat that|what\?)\b/i,
+    regex: /\b(extend|deadline|more time|extra days|change the time|reschedule)\b/i,
+    flag: "Direct schedule or deadline request",
+    speechActCategory: "Making Requests",
+    nuance:
+      "When asking a teacher or lead for more time or a schedule change, pairing a low-imposition cushion ('If it's not too much trouble') with a tentative modal shows respect for their workload.",
+    casual: {
+      phrase: "Hey, could you possibly give me a hand with pushing this back a day?",
+      softeningWords: ["could you possibly", "give me a hand"],
+    },
+    neutral: {
+      phrase: "If it's not too much trouble, could we move our deadline to Friday?",
+      softeningWords: ["If it's not too much trouble", "could we"],
+    },
+    formal: {
+      phrase: "I was wondering if you could spare a few minutes to discuss a brief extension.",
+      softeningWords: ["I was wondering if", "spare a few minutes", "brief"],
+    },
+  },
+  {
+    regex: /\b(don't understand|don't get it|speak slower|repeat that|what\?|confused)\b/i,
     flag: "Abrupt clarification request",
+    speechActCategory: "Clarification & Silence Repair",
     nuance:
-      "Saying 'Speak slower' or 'I don't get it' can sound like you're blaming the speaker. Owning the check-in ('Just to make sure I follow...') feels warm and confident.",
+      "Saying 'Speak slower' or 'I don't get it' can sound like you're blaming the speaker. Owning the check-in ('Just to make sure I'm following you...') feels warm, attentive, and composed.",
     casual: {
-      phrase: "Sorry, could you quickly walk me through that last part again?",
-      softeningWords: ["Sorry", "could you quickly", "walk me through"],
+      phrase: "Give me just a second to gather my thoughts on that — did you mean Friday?",
+      softeningWords: ["just a second", "gather my thoughts"],
+    },
+    neutral: {
+      phrase: "Just to make sure I'm following you, do you mean we should focus on part two?",
+      softeningWords: ["Just to make sure", "following you"],
     },
     formal: {
-      phrase: "Just to make sure I'm following completely, would you mind clarifying that point once more?",
-      softeningWords: ["Just to make sure", "would you mind", "once more"],
+      phrase: "Could you rephrase that part? I want to be certain I got it right.",
+      softeningWords: ["Could you rephrase", "want to be certain"],
     },
   },
   {
-    regex: /\b(can't|won't|busy|no time|didn't have time)\b/i,
+    regex: /\b(can't|won't|busy|no time|didn't have time|pass|no thanks)\b/i,
     flag: "Unsoftened refusal or defense",
+    speechActCategory: "Declining Gracefully",
     nuance:
-      "A bare 'I can't' or 'I didn't have time' can sound abrupt. Pairing a brief appreciation or calm boundary ('My plate is quite full right now') maintains goodwill.",
+      "A bare 'I can't' or 'I'm busy' can sound abrupt. Face-saving refusals express appreciation first ('I'd love to / I appreciate the offer'), then state capacity neutrally or offer an alternative.",
     casual: {
-      phrase: "I'd love to help, though my plate is pretty full right now — could we look at it tomorrow?",
-      softeningWords: ["I'd love to", "though", "pretty full", "could we"],
+      phrase: "I'd love to help, though my schedule is completely packed right now.",
+      softeningWords: ["I'd love to", "though", "right now"],
+    },
+    neutral: {
+      phrase: "I appreciate the offer, but I think I'll have to pass this time.",
+      softeningWords: ["appreciate the offer", "I think I'll have to pass", "this time"],
     },
     formal: {
-      phrase: "Thank you for raising that; I didn't cover it in this slide, and I'd be glad to follow up with the details.",
-      softeningWords: ["Thank you for raising that", "I'd be glad to"],
+      phrase: "Unfortunately, I won't be able to commit to that—how about we reschedule for next week?",
+      softeningWords: ["Unfortunately", "won't be able to", "how about we"],
+    },
+  },
+  {
+    regex: /^(yes|yeah|ok|okay|true|right|i agree)\.?$/i,
+    flag: "Minimal agreement (missed rapport opportunity)",
+    speechActCategory: "Agreeing & Validating",
+    nuance:
+      "A one-word 'Yes' or 'Okay' is polite enough, but adding specific validation ('I couldn't agree more, especially regarding...') builds strong rapport and bridges smoothly into your own ideas.",
+    casual: {
+      phrase: "You hit the nail on the head — that's exactly what I noticed too!",
+      softeningWords: ["hit the nail on the head"],
+    },
+    neutral: {
+      phrase: "That aligns completely with what I was thinking — and to build on your point...",
+      softeningWords: ["aligns completely", "to build on your point"],
+    },
+    formal: {
+      phrase: "I couldn't agree more, especially regarding how we structure the evidence.",
+      softeningWords: ["couldn't agree more", "especially regarding"],
     },
   },
 ];
 
 const SOFTENER_MARKERS = [
   "could you",
+  "could you possibly",
   "would you",
+  "would you mind",
   "would it be",
   "i was wondering",
+  "if it's not too much trouble",
   "might",
   "perhaps",
   "though",
   "however",
+  "respectfully",
+  "fair point",
+  "not entirely sure",
   "thank you",
   "thanks",
   "please",
   "appreciate",
+  "appreciate the offer",
   "just to make sure",
+  "rephrase",
+  "gather my thoughts",
   "let me",
+  "sorry to jump in",
+  "excuse me for interrupting",
+  "chime in",
+  "hold that thought",
+  "hit the nail on the head",
+  "aligns completely",
+  "couldn't agree more",
+  "build on your point",
   "interesting",
   "perspective",
   "mind",
   "possibly",
+  "unfortunately",
 ];
 
 export function analyzePragmaticsLocally(
@@ -120,9 +203,11 @@ export function analyzePragmaticsLocally(
       toneLabel: "Overly Blunt",
       toneScore: 42,
       isBlunt: true,
+      speechActCategory: matchedPattern.speechActCategory,
       flaggedPhrases: [matchedPattern.flag],
       culturalNuance: matchedPattern.nuance,
       casualPeerAlternative: matchedPattern.casual,
+      neutralAlternative: matchedPattern.neutral,
       formalTeacherAlternative: matchedPattern.formal,
       encouragement:
         "Great job getting your thought out! Try adding one softening opener next time to ease the tone.",
@@ -136,16 +221,21 @@ export function analyzePragmaticsLocally(
       toneLabel: "Mindful & Diplomatic",
       toneScore: Math.min(96, 82 + softenerCount * 4),
       isBlunt: false,
+      speechActCategory: matchedPattern?.speechActCategory,
       flaggedPhrases: [],
       culturalNuance:
         "Your phrasing balances clarity with warmth. Using hedges and polite modals invites the listener to collaborate rather than defend.",
       casualPeerAlternative: matchedPattern?.casual ?? {
-        phrase: "That sounds great — let's try it that way and see how it feels!",
-        softeningWords: ["sounds great", "let's try"],
+        phrase: "That aligns completely with what I was thinking — let's try it!",
+        softeningWords: ["aligns completely", "let's try"],
+      },
+      neutralAlternative: matchedPattern?.neutral ?? {
+        phrase: "Absolutely, and to build on your point, we could test one quick example.",
+        softeningWords: ["Absolutely", "to build on your point"],
       },
       formalTeacherAlternative: matchedPattern?.formal ?? {
-        phrase: "Thank you for sharing that; I appreciate the opportunity to explore this together.",
-        softeningWords: ["Thank you", "appreciate"],
+        phrase: "I couldn't agree more; thank you for sharing that perspective.",
+        softeningWords: ["couldn't agree more", "thank you"],
       },
       encouragement:
         "Wonderful! Your tone is calm, respectful, and natural for this setting.",

@@ -79,7 +79,7 @@ function HighlightedSentence({
         return isMatch ? (
           <mark
             key={idx}
-            className="bg-amber-100 text-amber-700 font-semibold px-1.5 py-0.5 rounded-md mx-0.5"
+            className="bg-amber-100 text-amber-700 font-semibold px-1 py-0.5 rounded-md"
           >
             {part}
           </mark>
@@ -816,6 +816,12 @@ export default function MindfulTalkStudio({
                   </span>
                 </div>
 
+                {selectedAnalysis.speechActCategory && (
+                  <p className="text-[11px] font-semibold text-sage-700 mt-1">
+                    Speech Act: {selectedAnalysis.speechActCategory}
+                  </p>
+                )}
+
                 {selectedAnalysis.flaggedPhrases.length > 0 && (
                   <div className="flex flex-wrap gap-1.5 mt-2.5">
                     {selectedAnalysis.flaggedPhrases.map((flag, i) => (
@@ -838,7 +844,7 @@ export default function MindfulTalkStudio({
               <div className="p-4 rounded-xl bg-ivory-100 border border-sage-200 space-y-2">
                 <div className="flex items-center justify-between">
                   <span className="text-xs font-semibold uppercase tracking-wide text-sage-700">
-                    Casual Peer Alternative
+                    Casual Register (Peer)
                   </span>
                   <div className="flex items-center gap-1.5">
                     <button
@@ -874,11 +880,53 @@ export default function MindfulTalkStudio({
                 </p>
               </div>
 
+              {/* Neutral-Polite Alternative */}
+              {selectedAnalysis.neutralAlternative && (
+                <div className="p-4 rounded-xl bg-sage-50/60 border border-sage-200 space-y-2">
+                  <div className="flex items-center justify-between">
+                    <span className="text-xs font-semibold uppercase tracking-wide text-sage-700">
+                      Neutral-Polite Register
+                    </span>
+                    <div className="flex items-center gap-1.5">
+                      <button
+                        onClick={() =>
+                          speakWithActiveAccent(
+                            selectedAnalysis.neutralAlternative!.phrase
+                          )
+                        }
+                        className="p-1.5 rounded-lg bg-white border border-sage-200 text-slate-600 hover:text-sage-700"
+                        title={`Listen in ${activeAccent.badge}`}
+                      >
+                        <Volume2 className="w-3.5 h-3.5" />
+                      </button>
+                      <button
+                        onClick={() =>
+                          setInputText(
+                            selectedAnalysis.neutralAlternative!.phrase
+                          )
+                        }
+                        className="text-[11px] font-medium px-2 py-1 rounded-lg bg-white border border-sage-200 text-sage-700 hover:bg-sage-50"
+                      >
+                        Reuse
+                      </button>
+                    </div>
+                  </div>
+                  <p className="text-sm text-slate-800 leading-relaxed">
+                    <HighlightedSentence
+                      phrase={selectedAnalysis.neutralAlternative.phrase}
+                      softeningWords={
+                        selectedAnalysis.neutralAlternative.softeningWords
+                      }
+                    />
+                  </p>
+                </div>
+              )}
+
               {/* Formal / Teacher Alternative */}
               <div className="p-4 rounded-xl bg-ivory-100 border border-sage-200 space-y-2">
                 <div className="flex items-center justify-between">
                   <span className="text-xs font-semibold uppercase tracking-wide text-slate-700">
-                    Formal / Teacher Alternative
+                    Formal-Diplomatic Register
                   </span>
                   <div className="flex items-center gap-1.5">
                     <button

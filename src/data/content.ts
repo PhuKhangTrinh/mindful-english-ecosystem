@@ -1,8 +1,9 @@
 import {
   AccentPreset,
   ConfidenceLogEntry,
-  EbookChapter,
   Flashcard,
+  InspirationalQuote,
+  PragmaticPhraseEntry,
   Scenario,
 } from "@/types";
 
@@ -422,208 +423,646 @@ export const SCENARIOS: Scenario[] = [
 ];
 
 export const SILENCE_FILLER_PHRASES = [
+  "Give me just a second to gather my thoughts on that.",
   "Let me gather my thoughts for a second...",
   "That's an interesting perspective — let me think about how to phrase this.",
   "I want to make sure I answer this thoughtfully...",
+  "Just to make sure I'm following you, do you mean...?",
   "Let me pause and organize my main point.",
-  "Hmm, that's a great point to consider...",
 ];
 
 export const FLASHCARDS: Flashcard[] = [
+  // 1. Disagreeing Politely (Mitigating Face-Threatening Acts)
   {
     id: "fc-disagree-1",
-    category: "Disagreeing",
+    category: "Disagreeing Politely",
     directBlunt: "Your idea won't work.",
-    mindfulPeer: "I see where you're coming from, though I'm a bit concerned about the timeline.",
-    mindfulFormal: "That's an intriguing approach; however, I wonder if we might face some constraints.",
+    mindfulPeer:
+      "I see where you're coming from, though I look at it a bit differently...",
+    mindfulNeutral:
+      "That's a fair point; however, we might also want to consider the timeline.",
+    mindfulFormal:
+      "Respectfully, I have a slightly different take on this approach.",
+    usageContext:
+      "Group projects, team brainstorming, or seminar debates when you need to challenge an idea without shutting down a teammate.",
     culturalNote:
-      "In English academic and team settings, validating the other person's intent before offering a counterpoint preserves collaboration.",
-    quizSentence: "I see where you're coming from, ___ I'm a bit concerned about the budget.",
+      "Mitigates face-threatening disagreement by validating the speaker's intent first before introducing a hedged counterpoint.",
+    quizSentence:
+      "I see where you're coming from, ___ I look at it a bit differently.",
     quizBlankAnswer: "though",
     quizOptions: ["though", "obviously", "wrong", "never"],
   },
   {
     id: "fc-disagree-2",
-    category: "Disagreeing",
+    category: "Disagreeing Politely",
     directBlunt: "No, that's incorrect.",
-    mindfulPeer: "Actually, I think I read something slightly different on that.",
-    mindfulFormal: "If I may add another perspective, the recent study suggests a different trend.",
+    mindfulPeer:
+      "I'm not entirely sure that would work in this case because of the deadline.",
+    mindfulNeutral:
+      "That's a fair point; however, we might also want to consider the budget data.",
+    mindfulFormal:
+      "If I may offer another perspective, the recent findings suggest a different conclusion.",
+    usageContext:
+      "Correcting a factual point or feasibility assumption in class or a meeting.",
     culturalNote:
-      "Framing a correction as 'another perspective' or 'what I read' avoids putting the speaker on the defensive.",
-    quizSentence: "If I may ___ another perspective, the data points slightly differently.",
-    quizBlankAnswer: "add",
-    quizOptions: ["add", "force", "correct", "deny"],
+      "Phrases like 'not entirely sure' and 'however, we might also' lower defensiveness and invite collaborative problem-solving.",
+    quizSentence:
+      "That's a fair point; ___, we might also want to consider the cost.",
+    quizBlankAnswer: "however",
+    quizOptions: ["however", "wrongly", "force", "deny"],
   },
+
+  // 2. Making Requests (Softening & Indirectness)
   {
     id: "fc-request-1",
-    category: "Requesting",
-    directBlunt: "Give me the file.",
-    mindfulPeer: "Hey, could you send over the file when you get a chance?",
-    mindfulFormal: "Would you mind sharing the file with me whenever it's convenient?",
+    category: "Making Requests",
+    directBlunt: "Help me with this.",
+    mindfulPeer:
+      "Could you possibly give me a hand with this section when you're free?",
+    mindfulNeutral:
+      "Would you mind walking me through how you structured this slide?",
+    mindfulFormal:
+      "I was wondering if you could spare a few minutes to review my draft.",
+    usageContext:
+      "Asking a classmate, colleague, or instructor for help, feedback, or shared resources.",
     culturalNote:
-      "Imperatives ('Give me...') sound like commands. Using 'could you' or 'would you mind' gives the listener psychological space.",
-    quizSentence: "Would you ___ sharing the presentation slides after class?",
+      "Indirect modals ('Could you possibly', 'I was wondering if') give the listener autonomy and reduce pressure.",
+    quizSentence:
+      "Would you ___ walking me through the second step once more?",
     quizBlankAnswer: "mind",
     quizOptions: ["mind", "must", "give", "want"],
   },
   {
     id: "fc-request-2",
-    category: "Requesting",
-    directBlunt: "Explain this again.",
-    mindfulPeer: "Sorry, could you walk me through that part one more time?",
-    mindfulFormal: "Would it be possible to clarify the second step once more?",
+    category: "Making Requests",
+    directBlunt: "Change the meeting time.",
+    mindfulPeer:
+      "Hey, could we maybe push our check-in back by 30 minutes?",
+    mindfulNeutral:
+      "If it's not too much trouble, could we move our meeting to Thursday?",
+    mindfulFormal:
+      "I was wondering if you could spare a few minutes to discuss an alternative schedule.",
+    usageContext:
+      "Requesting a schedule adjustment, extension, or extra support without sounding demanding.",
     culturalNote:
-      "Phrases like 'walk me through' feel warm and collaborative rather than demanding.",
-    quizSentence: "Would it be ___ to clarify that last point once more?",
-    quizBlankAnswer: "possible",
-    quizOptions: ["possible", "forced", "urgent", "told"],
+      "Adding a low-imposition cushion ('If it's not too much trouble') signals awareness of the other person's time.",
+    quizSentence:
+      "If it's not too much ___, could we review the slides together tomorrow?",
+    quizBlankAnswer: "trouble",
+    quizOptions: ["trouble", "urgent", "forced", "told"],
   },
+
+  // 3. Interrupting Politely & Holding the Floor
   {
     id: "fc-interrupt-1",
-    category: "Interrupting",
+    category: "Interrupting & Holding Floor",
     directBlunt: "Wait, stop talking. I have something to say.",
-    mindfulPeer: "Sorry to jump in — can I quickly add onto what you just said?",
-    mindfulFormal: "Excuse me for interrupting, may I briefly build on that point?",
+    mindfulPeer:
+      "Sorry to jump in, but just to add onto that — we saw the same trend!",
+    mindfulNeutral:
+      "Before we move on, could I chime in for a second with one quick example?",
+    mindfulFormal:
+      "Excuse me for interrupting—may I quickly clarify one thing?",
+    usageContext:
+      "Fast-paced group discussions or seminars where you need to enter the conversation or hold the floor smoothly.",
     culturalNote:
-      "Acknowledging the interruption ('Sorry to jump in') and framing it as 'building on' rather than replacing keeps group flow smooth.",
-    quizSentence: "Sorry to ___ in, can I quickly add onto that thought?",
+      "Naming the interruption briefly ('Sorry to jump in') and framing it as 'adding onto' preserves conversational flow.",
+    quizSentence:
+      "Sorry to ___ in, but just to add onto that point...",
     quizBlankAnswer: "jump",
     quizOptions: ["jump", "push", "break", "stop"],
   },
   {
     id: "fc-interrupt-2",
-    category: "Interrupting",
-    directBlunt: "We're off topic.",
-    mindfulPeer: "This is super interesting — should we circle back to our main question?",
-    mindfulFormal: "I appreciate this discussion; perhaps we could gently steer back to the agenda.",
+    category: "Interrupting & Holding Floor",
+    directBlunt: "Don't change the topic yet.",
+    mindfulPeer:
+      "Hold that thought—that actually reminds me of our earlier survey result!",
+    mindfulNeutral:
+      "Before we move on, could I chime in for a second on the budget part?",
+    mindfulFormal:
+      "Excuse me for interrupting—may I quickly clarify one thing before we transition?",
+    usageContext:
+      "Holding the floor or connecting an emerging idea before the group moves to the next agenda item.",
     culturalNote:
-      "Using inclusive 'we' ('should we circle back') turns redirection into a shared goal.",
-    quizSentence: "Perhaps we could gently ___ back to our main agenda item.",
-    quizBlankAnswer: "steer",
-    quizOptions: ["steer", "command", "cut", "end"],
+      "'Hold that thought' validates the speaker's momentum while signaling an exciting, relevant connection.",
+    quizSentence:
+      "Before we move on, could I ___ in for a second?",
+    quizBlankAnswer: "chime",
+    quizOptions: ["chime", "command", "cut", "end"],
+  },
+
+  // 4. Agreeing & Validating
+  {
+    id: "fc-agree-1",
+    category: "Agreeing & Validating",
+    directBlunt: "Yes, okay.",
+    mindfulPeer:
+      "You hit the nail on the head — that's exactly what happened in our group.",
+    mindfulNeutral:
+      "That aligns completely with what I was thinking for the introduction.",
+    mindfulFormal:
+      "I couldn't agree more, especially regarding the need for clearer evidence.",
+    usageContext:
+      "Building rapport, affirming a teammate's insight, or bridging into your own supporting point.",
+    culturalNote:
+      "Specific validation ('especially regarding...') sounds far more engaged and credible than a bare 'Yes' or 'I agree'.",
+    quizSentence:
+      "I couldn't ___ more, especially regarding the timeline.",
+    quizBlankAnswer: "agree",
+    quizOptions: ["agree", "argue", "avoid", "doubt"],
   },
   {
-    id: "fc-refuse-1",
-    category: "Refusing",
-    directBlunt: "I can't do that. I'm busy.",
-    mindfulPeer: "I'd love to help, but my plate is pretty full right now.",
-    mindfulFormal: "Thank you for thinking of me; unfortunately, I won't be able to take this on this week.",
+    id: "fc-agree-2",
+    category: "Agreeing & Validating",
+    directBlunt: "That's right, and here is my point.",
+    mindfulPeer:
+      "Totally! And to build on your point, we could even add a quick visual.",
+    mindfulNeutral:
+      "Absolutely, and to build on your point, our survey data supports that too.",
+    mindfulFormal:
+      "That aligns completely with what I was thinking; if I may expand on that...",
+    usageContext:
+      "Transitioning smoothly from a partner's idea into your own contribution during discussions or Q&A.",
     culturalNote:
-      "Soft refusals express appreciation first, then state capacity neutrally ('my plate is full') without over-apologizing.",
-    quizSentence: "Thank you for asking; ___, I won't be able to join this week.",
-    quizBlankAnswer: "unfortunately",
-    quizOptions: ["unfortunately", "never", "refuse", "impossible"],
+      "Using 'to build on your point' turns speaking into collaborative co-creation rather than competing for airtime.",
+    quizSentence:
+      "Absolutely, and to ___ on your point, we can include a chart.",
+    quizBlankAnswer: "build",
+    quizOptions: ["build", "break", "ignore", "replace"],
+  },
+
+  // 5. Declining / Refusing Gracefully (Face-Saving Refusals)
+  {
+    id: "fc-refuse-1",
+    category: "Declining Gracefully",
+    directBlunt: "I can't do that. I'm busy.",
+    mindfulPeer:
+      "I'd love to help, though my schedule is completely packed right now.",
+    mindfulNeutral:
+      "I appreciate the offer, but I think I'll have to pass this time.",
+    mindfulFormal:
+      "Thank you for thinking of me; unfortunately, I won't be able to commit to that this week.",
+    usageContext:
+      "Turning down extra tasks, club commitments, or invitations while preserving warmth and respect.",
+    culturalNote:
+      "Face-saving refusals pair appreciation ('I'd love to / I appreciate') with a neutral boundary ('schedule is packed') rather than blunt rejection.",
+    quizSentence:
+      "I appreciate the offer, but I think I'll have to ___ this time.",
+    quizBlankAnswer: "pass",
+    quizOptions: ["pass", "refuse", "hate", "reject"],
   },
   {
     id: "fc-refuse-2",
-    category: "Refusing",
-    directBlunt: "No, I don't want to meet at 8 AM.",
-    mindfulPeer: "8 AM is a little tough for me — could we aim for later in the morning?",
-    mindfulFormal: "I have a conflict at 8 AM; would 10:30 AM work on your end?",
+    category: "Declining Gracefully",
+    directBlunt: "No, I won't join that meeting.",
+    mindfulPeer:
+      "I'd love to join, though my schedule is packed — could we catch up tomorrow?",
+    mindfulNeutral:
+      "Unfortunately, I won't be able to commit to that—how about we try Friday afternoon?",
+    mindfulFormal:
+      "Thank you for the invitation; unfortunately, I have a prior commitment—how about we reschedule for next week?",
+    usageContext:
+      "Declining a proposed time or request while offering a constructive next step.",
     culturalNote:
-      "Pairing a 'no' with a constructive alternative keeps the conversation moving forward.",
-    quizSentence: "8 AM is a bit ___ for me — could we try 10:30 AM instead?",
-    quizBlankAnswer: "tough",
-    quizOptions: ["tough", "hate", "bad", "wrong"],
+      "Offering a concrete alternative ('how about we...') softens the 'no' and keeps collaboration moving forward.",
+    quizSentence:
+      "Unfortunately, I won't be able to ___ to that—how about we try Friday?",
+    quizBlankAnswer: "commit",
+    quizOptions: ["commit", "deny", "quit", "stop"],
+  },
+
+  // 6. Asking for Clarification & Repairing Silence
+  {
+    id: "fc-clarify-1",
+    category: "Clarification & Silence Repair",
+    directBlunt: "I don't understand. Repeat that.",
+    mindfulPeer:
+      "Just to make sure I'm following you, do you mean the draft is due Friday?",
+    mindfulNeutral:
+      "Could you rephrase that part? I want to be certain I got it right.",
+    mindfulFormal:
+      "To ensure I've understood accurately, could you clarify the final criterion?",
+    usageContext:
+      "Checking instructions, confirming details in class or meetings, without sounding apologetic or confrontational.",
+    culturalNote:
+      "Framing clarification around shared understanding ('make sure I'm following you') sounds confident and attentive.",
+    quizSentence:
+      "Just to make sure I'm ___ you, do you mean we should submit both files?",
+    quizBlankAnswer: "following",
+    quizOptions: ["following", "blaming", "ignoring", "stopping"],
+  },
+  {
+    id: "fc-clarify-2",
+    category: "Clarification & Silence Repair",
+    directBlunt: "Wait... um... *panicked silence*",
+    mindfulPeer:
+      "Give me just a second to gather my thoughts on that.",
+    mindfulNeutral:
+      "That's a great question — let me take a brief moment to organize my answer.",
+    mindfulFormal:
+      "Thank you for raising that; allow me a brief moment to structure my response clearly.",
+    usageContext:
+      "Buying 3–5 seconds of calm thinking time during Q&A, interviews, or sudden cold-calls.",
+    culturalNote:
+      "Explicitly claiming thinking time ('gather my thoughts') projects composure instead of panic during natural silence.",
+    quizSentence:
+      "Give me just a second to ___ my thoughts on that.",
+    quizBlankAnswer: "gather",
+    quizOptions: ["gather", "lose", "rush", "hide"],
   },
 ];
 
-export const SPEAKING_PROMPTS: string[] = [
-  "Describe a book or movie that changed how you see the world, and why.",
-  "Your teammate hasn't finished their slides two hours before the presentation. What do you say?",
-  "Explain a complex hobby or skill you enjoy to someone who has never heard of it.",
-  "Someone in a group discussion disagrees with your main point. Respond calmly.",
-  "Ask a professor for feedback on an essay you felt nervous writing.",
-  "Share one small habit that helps you stay calm under pressure.",
+export const PRAGMATIC_PHRASE_BANK: PragmaticPhraseEntry[] = [
+  // 1. Disagreeing Politely
+  {
+    id: "pb-dis-1",
+    category: "Disagreeing Politely",
+    register: "Casual",
+    phrase: "I see where you're coming from, though I look at it a bit differently...",
+    usageContext: "Peer brainstorming or casual group discussion.",
+    pragmaticNote: "Validates the peer's perspective first, then softens contrast with 'though' and 'a bit'.",
+    softeningWords: ["see where you're coming from", "though", "a bit differently"],
+    linkedScenarioId: "group-discussion",
+  },
+  {
+    id: "pb-dis-2",
+    category: "Disagreeing Politely",
+    register: "Neutral-Polite",
+    phrase: "That's a fair point; however, we might also want to consider...",
+    usageContext: "Study groups, team meetings, or class debates.",
+    pragmaticNote: "Uses 'fair point' + 'might also want to consider' to frame disagreement as adding an option.",
+    softeningWords: ["fair point", "however", "might also"],
+    linkedScenarioId: "hs-decline-idea",
+  },
+  {
+    id: "pb-dis-3",
+    category: "Disagreeing Politely",
+    register: "Neutral-Polite",
+    phrase: "I'm not entirely sure that would work in this case because...",
+    usageContext: "Giving practical feedback on a proposed plan.",
+    pragmaticNote: "Hedges certainty ('not entirely sure') to avoid sounding dismissive.",
+    softeningWords: ["not entirely sure", "in this case"],
+    linkedScenarioId: "group-discussion",
+  },
+  {
+    id: "pb-dis-4",
+    category: "Disagreeing Politely",
+    register: "Formal-Diplomatic",
+    phrase: "Respectfully, I have a slightly different take on this.",
+    usageContext: "Speaking with a teacher, panel, or senior lead.",
+    pragmaticNote: "'Respectfully' + 'slightly different take' signals high deference while standing your ground.",
+    softeningWords: ["Respectfully", "slightly different take"],
+    linkedScenarioId: "presentation-qa",
+  },
+
+  // 2. Making Requests
+  {
+    id: "pb-req-1",
+    category: "Making Requests",
+    register: "Casual",
+    phrase: "Could you possibly give me a hand with...?",
+    usageContext: "Asking a classmate or friend for quick help.",
+    pragmaticNote: "'Possibly' + idiomatic 'give me a hand' feels warm and low-pressure.",
+    softeningWords: ["Could you possibly", "give me a hand"],
+    linkedScenarioId: "hs-borrow-notes",
+  },
+  {
+    id: "pb-req-2",
+    category: "Making Requests",
+    register: "Neutral-Polite",
+    phrase: "Would you mind walking me through...?",
+    usageContext: "Asking a teammate or tutor to explain a concept or file.",
+    pragmaticNote: "'Would you mind + -ing' frames the request as checking comfort rather than issuing a demand.",
+    softeningWords: ["Would you mind", "walking me through"],
+    linkedScenarioId: "asking-clarification",
+  },
+  {
+    id: "pb-req-3",
+    category: "Making Requests",
+    register: "Formal-Diplomatic",
+    phrase: "I was wondering if you could spare a few minutes to...",
+    usageContext: "Office hours, requesting a deadline extension, or emailing a professor.",
+    pragmaticNote: "Past continuous ('I was wondering if') + 'spare a few minutes' maximizes politeness and respect for time.",
+    softeningWords: ["I was wondering if", "spare a few minutes"],
+    linkedScenarioId: "talking-to-teacher",
+  },
+  {
+    id: "pb-req-4",
+    category: "Making Requests",
+    register: "Formal-Diplomatic",
+    phrase: "If it's not too much trouble, could we...?",
+    usageContext: "Requesting an accommodation, reschedule, or extra review.",
+    pragmaticNote: "Explicitly acknowledges potential effort ('not too much trouble') to protect the listener's autonomy.",
+    softeningWords: ["If it's not too much trouble", "could we"],
+    linkedScenarioId: "hs-deadline-extension",
+  },
+
+  // 3. Interrupting Politely & Holding the Floor
+  {
+    id: "pb-int-1",
+    category: "Interrupting & Holding Floor",
+    register: "Casual",
+    phrase: "Sorry to jump in, but just to add onto that...",
+    usageContext: "Fast-paced peer discussion when you have a timely connection.",
+    pragmaticNote: "'Jump in' + 'add onto' shows you are supporting, not overriding, the current speaker.",
+    softeningWords: ["Sorry to jump in", "just to add onto"],
+    linkedScenarioId: "hs-pacing-discussion",
+  },
+  {
+    id: "pb-int-2",
+    category: "Interrupting & Holding Floor",
+    register: "Casual",
+    phrase: "Hold that thought—that actually reminds me of...",
+    usageContext: "Lively group chat or collaborative brainstorm.",
+    pragmaticNote: "Signals enthusiasm and preserves the speaker's idea ('Hold that thought') while bridging.",
+    softeningWords: ["Hold that thought", "actually reminds me"],
+    linkedScenarioId: "group-discussion",
+  },
+  {
+    id: "pb-int-3",
+    category: "Interrupting & Holding Floor",
+    register: "Neutral-Polite",
+    phrase: "Before we move on, could I chime in for a second?",
+    usageContext: "Group meeting or seminar right before a topic shift.",
+    pragmaticNote: "Time-bounding ('for a second') reassures the group you won't derail the agenda.",
+    softeningWords: ["Before we move on", "could I chime in", "for a second"],
+    linkedScenarioId: "hs-pacing-discussion",
+  },
+  {
+    id: "pb-int-4",
+    category: "Interrupting & Holding Floor",
+    register: "Formal-Diplomatic",
+    phrase: "Excuse me for interrupting—may I quickly clarify one thing?",
+    usageContext: "Classroom lecture, formal Q&A, or panel discussion.",
+    pragmaticNote: "'Excuse me for interrupting' + 'may I quickly' is the gold standard for respectful floor-taking.",
+    softeningWords: ["Excuse me for interrupting", "may I quickly"],
+    linkedScenarioId: "asking-clarification",
+  },
+
+  // 4. Agreeing & Validating
+  {
+    id: "pb-agr-1",
+    category: "Agreeing & Validating",
+    register: "Casual",
+    phrase: "You hit the nail on the head.",
+    usageContext: "Affirming a classmate's sharp observation.",
+    pragmaticNote: "Warm, natural idiom that gives the speaker strong social credit.",
+    softeningWords: ["hit the nail on the head"],
+    linkedScenarioId: "group-discussion",
+  },
+  {
+    id: "pb-agr-2",
+    category: "Agreeing & Validating",
+    register: "Neutral-Polite",
+    phrase: "That aligns completely with what I was thinking.",
+    usageContext: "Team alignment or consensus building.",
+    pragmaticNote: "Creates shared ownership without sounding overly informal.",
+    softeningWords: ["aligns completely"],
+    linkedScenarioId: "group-discussion",
+  },
+  {
+    id: "pb-agr-3",
+    category: "Agreeing & Validating",
+    register: "Neutral-Polite",
+    phrase: "Absolutely, and to build on your point...",
+    usageContext: "Adding your voice right after a teammate speaks.",
+    pragmaticNote: "Rewards the previous speaker before smoothly taking the floor.",
+    softeningWords: ["Absolutely", "to build on your point"],
+    linkedScenarioId: "presentation-qa",
+  },
+  {
+    id: "pb-agr-4",
+    category: "Agreeing & Validating",
+    register: "Formal-Diplomatic",
+    phrase: "I couldn't agree more, especially regarding...",
+    usageContext: "Academic seminar, interview, or teacher feedback.",
+    pragmaticNote: "Elevates agreement by pinpointing the exact reason ('especially regarding').",
+    softeningWords: ["couldn't agree more", "especially regarding"],
+    linkedScenarioId: "rw-interview",
+  },
+
+  // 5. Declining / Refusing Gracefully
+  {
+    id: "pb-ref-1",
+    category: "Declining Gracefully",
+    register: "Casual",
+    phrase: "I'd love to help, though my schedule is completely packed right now.",
+    usageContext: "Turning down a peer's request for extra help or hangout.",
+    pragmaticNote: "Separates willingness ('I'd love to') from capacity ('schedule is packed').",
+    softeningWords: ["I'd love to", "though", "right now"],
+    linkedScenarioId: "hs-turn-down-invite",
+  },
+  {
+    id: "pb-ref-2",
+    category: "Declining Gracefully",
+    register: "Neutral-Polite",
+    phrase: "I appreciate the offer, but I think I'll have to pass this time.",
+    usageContext: "Declining an optional club role, invite, or extra task.",
+    pragmaticNote: "'I think I'll have to pass this time' leaves the door open for future collaboration.",
+    softeningWords: ["appreciate the offer", "I think I'll have to pass", "this time"],
+    linkedScenarioId: "hs-turn-down-invite",
+  },
+  {
+    id: "pb-ref-3",
+    category: "Declining Gracefully",
+    register: "Formal-Diplomatic",
+    phrase: "Unfortunately, I won't be able to commit to that—how about we...?",
+    usageContext: "Declining a deadline, responsibility, or meeting time with a teacher or lead.",
+    pragmaticNote: "Pairs a polite boundary ('Unfortunately, I won't be able to') with a constructive alternative.",
+    softeningWords: ["Unfortunately", "won't be able to", "how about we"],
+    linkedScenarioId: "hs-decline-idea",
+  },
+
+  // 6. Asking for Clarification & Repairing Silence
+  {
+    id: "pb-clr-1",
+    category: "Clarification & Silence Repair",
+    register: "Casual",
+    phrase: "Give me just a second to gather my thoughts on that.",
+    usageContext: "Pausing calmly when put on the spot in conversation or Q&A.",
+    pragmaticNote: "Turns awkward silence into intentional, composed thinking time.",
+    softeningWords: ["just a second", "gather my thoughts"],
+    linkedScenarioId: "hs-tough-qa",
+  },
+  {
+    id: "pb-clr-2",
+    category: "Clarification & Silence Repair",
+    register: "Neutral-Polite",
+    phrase: "Just to make sure I'm following you, do you mean...?",
+    usageContext: "Checking instructions or confirming a teammate's point.",
+    pragmaticNote: "Frames the check-in as your attentiveness rather than blaming the speaker.",
+    softeningWords: ["Just to make sure", "following you", "do you mean"],
+    linkedScenarioId: "asking-clarification",
+  },
+  {
+    id: "pb-clr-3",
+    category: "Clarification & Silence Repair",
+    register: "Formal-Diplomatic",
+    phrase: "Could you rephrase that part? I want to be certain I got it right.",
+    usageContext: "Asking a teacher, interviewer, or presenter to clarify a key detail.",
+    pragmaticNote: "Explaining your motive ('want to be certain I got it right') signals diligence and respect.",
+    softeningWords: ["Could you rephrase", "want to be certain"],
+    linkedScenarioId: "hs-clarify-repair",
+  },
 ];
 
-export const EBOOK_CHAPTERS: EbookChapter[] = [
+export const INSPIRATIONAL_QUOTES: InspirationalQuote[] = [
   {
-    id: "ch-1",
-    number: 1,
-    title: "The Art of Politeness Strategies",
-    subtitle: "Why direct translations often feel sharper than we intend",
-    readTime: "4 min read",
-    linkedScenario: "talking-to-teacher",
-    linkedStrategyPrompt:
-      "Let's practice softening requests with modal verbs ('Would it be possible...', 'I was wondering if...').",
-    keyTakeaways: [
-      "Directness is not rudeness — it's often a word-for-word translation from another language.",
-      "Softeners ('just', 'a bit', 'would you mind') create breathing room for the listener.",
-      "Match your register: warm & casual with peers, modal & appreciative with teachers.",
-    ],
-    sections: [
-      {
-        heading: "1. Positive vs. Negative Politeness",
-        body: "In linguistics, 'positive politeness' builds warmth and belonging ('Hey, I love that point!'), while 'negative politeness' respects the other person's time and autonomy ('Sorry to bother you, could I ask...'). Mastering both lets you sound natural instead of stiff or blunt.",
-        examplePair: {
-          blunt: "Check my essay now.",
-          mindful: "I was wondering if you might have a moment to look over my thesis statement?",
-        },
-      },
-      {
-        heading: "2. The 3-Second Softener Upgrade",
-        body: "You don't need complex vocabulary to sound diplomatic. Adding a simple opener ('I'm wondering if...', 'Just to check...') before a request immediately lowers tension and invites cooperation.",
-        examplePair: {
-          blunt: "Send me the notes.",
-          mindful: "Could you possibly share the notes when you have a free minute?",
-        },
-      },
-    ],
+    id: "quote-mandela-1",
+    originalLanguage: "en",
+    originalQuote:
+      "Education is the most powerful weapon which you can use to change the world.",
+    translatedQuote:
+      "Giáo dục là vũ khí mạnh mẽ nhất mà bạn có thể dùng để thay đổi thế giới.",
+    author: "Nelson Mandela",
+    authorContext: "Anti-apartheid leader & former President of South Africa",
+    category: "Learning",
+    mindfulReflection:
+      "Every new English phrase you practice is a quiet tool for connection, empathy, and opportunity.",
   },
   {
-    id: "ch-2",
-    number: 2,
-    title: "Mindful Silence & Thinking Time",
-    subtitle: "Replacing panic-induced rushing with calm, intentional pauses",
-    readTime: "3 min read",
-    linkedScenario: "presentation-qa",
-    linkedStrategyPrompt:
-      "Let's practice taking a 3-second pause and using a thoughtful bridge phrase during Q&A.",
-    keyTakeaways: [
-      "A 2-to-4 second pause feels long to the speaker, but sounds confident and thoughtful to listeners.",
-      "Bridge phrases ('Let me gather my thoughts...') signal engagement while your brain retrieves vocabulary.",
-      "Exhaling slowly before speaking steadies your vocal tone and reduces filler panic.",
-    ],
-    sections: [
-      {
-        heading: "1. Why Silence Triggers Anxiety",
-        body: "Many second-language speakers feel that any silence equals failure. In reality, fluent speakers pause constantly to organize ideas. When you rush to fill every gap, grammar slips and anxiety spikes.",
-        examplePair: {
-          blunt: "Uh... I don't know... maybe yes?",
-          mindful: "That's a really thoughtful question. Let me take a moment to organize my answer.",
-        },
-      },
-      {
-        heading: "2. The Breathe-Bridge-Speak Loop",
-        body: "1) Inhale gently for 2 seconds when asked a question. 2) Use a calm bridge phrase if you need more time. 3) Deliver one clear sentence first rather than trying to say everything at once.",
-      },
-    ],
+    id: "quote-mandela-2",
+    originalLanguage: "en",
+    originalQuote:
+      "If you talk to a man in a language he understands, that goes to his head. If you talk to him in his language, that goes to his heart.",
+    translatedQuote:
+      "Nếu bạn nói với ai đó bằng ngôn ngữ họ hiểu, lời nói đi vào trí óc họ. Nếu bạn nói bằng ngôn ngữ của trái tim họ, lời nói chạm đến tâm hồn.",
+    author: "Nelson Mandela",
+    authorContext: "Anti-apartheid leader & Nobel Peace Prize laureate",
+    category: "Communication",
+    mindfulReflection:
+      "Mindful tone and warmth matter more than flawless grammar—speaking with care reaches people's hearts.",
   },
   {
-    id: "ch-3",
-    number: 3,
-    title: "Disagreeing Without Friction",
-    subtitle: "Holding your ground in group discussions with warmth",
-    readTime: "4 min read",
-    linkedScenario: "group-discussion",
-    linkedStrategyPrompt:
-      "Let's practice validating a teammate's idea before introducing an alternative.",
-    keyTakeaways: [
-      "Validate first, pivot second ('I see your point, though...').",
-      "Replace 'You are wrong' with 'I wonder if we might also consider...'.",
-      "Use collaborative 'we' to keep everyone on the same side of the problem.",
-    ],
-    sections: [
-      {
-        heading: "1. The 'Yes, And / Yes, Though' Pivot",
-        body: "In group projects, saying 'No, that's bad' shuts down dialogue. Acknowledging what works in your partner's idea first makes them far more receptive to your counterpoint.",
-        examplePair: {
-          blunt: "No, skipping the data is a terrible idea.",
-          mindful: "I really like the storytelling angle — though I wonder if one quick chart would make our argument even stronger?",
-        },
-      },
-    ],
+    id: "quote-einstein-1",
+    originalLanguage: "en",
+    originalQuote:
+      "Anyone who has never made a mistake has never tried anything new.",
+    translatedQuote:
+      "Người chưa từng mắc sai lầm là người chưa từng thử bất cứ điều gì mới mẻ.",
+    author: "Albert Einstein",
+    authorContext: "Theoretical physicist & Nobel laureate",
+    category: "Motivation",
+    mindfulReflection:
+      "Stumbling over a word or pausing mid-sentence means you are actively growing beyond your comfort zone.",
+  },
+  {
+    id: "quote-angelou-1",
+    originalLanguage: "en",
+    originalQuote:
+      "I've learned that people will forget what you said, people will forget what you did, but people will never forget how you made them feel.",
+    translatedQuote:
+      "Tôi nhận ra rằng mọi người có thể quên những gì bạn nói, quên những gì bạn làm, nhưng họ sẽ không bao giờ quên cảm giác bạn mang lại cho họ.",
+    author: "Maya Angelou",
+    authorContext: "Poet, memoirist & civil rights activist",
+    category: "Communication",
+    mindfulReflection:
+      "Softening words like 'I see where you're coming from' or 'Would you mind...' leave listeners feeling respected and heard.",
+  },
+  {
+    id: "quote-roosevelt-1",
+    originalLanguage: "en",
+    originalQuote:
+      "You gain strength, courage, and confidence by every experience in which you really stop to look fear in the face.",
+    translatedQuote:
+      "Bạn có được sức mạnh, lòng can đảm và sự tự tin qua mỗi trải nghiệm mà bạn thực sự dừng lại và đối diện với nỗi sợ.",
+    author: "Eleanor Roosevelt",
+    authorContext: "Diplomat, activist & former First Lady of the United States",
+    category: "Confidence",
+    mindfulReflection:
+      "Speaking up in class or a meeting—even with a gentle 3-second pause—builds lasting speaking courage.",
+  },
+  {
+    id: "quote-brene-brown-1",
+    originalLanguage: "en",
+    originalQuote:
+      "Vulnerability is not winning or losing; it's having the courage to show up and be seen when we have no control over the outcome.",
+    translatedQuote:
+      "Sự dễ tổn thương không phải là thắng hay thua; đó là lòng can đảm để hiện diện và cất tiếng ngay cả khi ta không kiểm soát được kết quả.",
+    author: "Brené Brown",
+    authorContext: "Research professor & author on courage and empathy",
+    category: "Confidence",
+    mindfulReflection:
+      "Asking 'Could you rephrase that?' or admitting you need a moment to think is a sign of grounded confidence, not weakness.",
+  },
+  {
+    id: "quote-seneca-1",
+    originalLanguage: "en",
+    originalQuote:
+      "It is not because things are difficult that we do not dare; it is because we do not dare that things are difficult.",
+    translatedQuote:
+      "Không phải vì mọi việc khó khăn mà ta không dám làm; chính vì ta không dám thử nên mọi việc mới trở nên khó khăn.",
+    author: "Seneca",
+    authorContext: "Stoic philosopher & statesman",
+    category: "Motivation",
+    mindfulReflection:
+      "Taking one small breath and saying your opening sentence breaks the silence barrier immediately.",
+  },
+  {
+    id: "quote-confucius-1",
+    originalLanguage: "en",
+    originalQuote:
+      "It does not matter how slowly you go as long as you do not stop.",
+    translatedQuote:
+      "Bạn đi chậm thế nào không quan trọng, miễn là bạn không dừng lại.",
+    author: "Confucius (Khổng Tử)",
+    authorContext: "Ancient philosopher & educator",
+    category: "Learning",
+    mindfulReflection:
+      "Speaking at a calm, unhurried pace gives your mind space to choose thoughtful words.",
+  },
+  {
+    id: "quote-ho-chi-minh-1",
+    originalLanguage: "vi",
+    originalQuote:
+      "Không có việc gì khó, chỉ sợ lòng không bền.",
+    translatedQuote:
+      "Nothing is too difficult; the only fear is a heart that lacks perseverance.",
+    author: "Hồ Chí Minh",
+    authorContext: "Vietnamese revolutionary leader & statesman",
+    category: "Motivation",
+    mindfulReflection:
+      "Steady daily practice—just one polite conversation or reflection a day—gradually turns speaking anxiety into ease.",
+  },
+  {
+    id: "quote-nguyen-hien-le-1",
+    originalLanguage: "vi",
+    originalQuote:
+      "Học vấn không có quê hương, người biết tự học là người nắm giữ chìa khóa của tương lai.",
+    translatedQuote:
+      "Knowledge knows no borders; those who master self-directed learning hold the key to the future.",
+    author: "Nguyễn Hiến Lê",
+    authorContext: "Renowned Vietnamese scholar, educator & translator",
+    category: "Learning",
+    mindfulReflection:
+      "Curiosity and self-reflection empower you to learn any language at your own calm, intentional rhythm.",
+  },
+  {
+    id: "quote-trinh-cong-son-1",
+    originalLanguage: "vi",
+    originalQuote:
+      "Sống trong đời sống cần có một tấm lòng.",
+    translatedQuote:
+      "To live in this life, one needs a compassionate heart.",
+    author: "Trịnh Công Sơn",
+    authorContext: "Beloved Vietnamese composer, poet & songwriter",
+    category: "Communication",
+    mindfulReflection:
+      "Sincerity and kindness shine through your voice—even when you pause to search for the right English word.",
+  },
+  {
+    id: "quote-thich-nhat-hanh-1",
+    originalLanguage: "en",
+    originalQuote:
+      "Smile, breathe, and go slowly.",
+    translatedQuote:
+      "Hãy mỉm cười, hít thở sâu và bước đi thật chậm rãi.",
+    author: "Thích Nhất Hạnh",
+    authorContext: "Vietnamese Zen master, poet & peace activist",
+    category: "Confidence",
+    mindfulReflection:
+      "Before answering a tough question, a soft breath and a calm smile anchor your nervous system.",
   },
 ];
 

@@ -5,7 +5,7 @@ import {
   HeartHandshake,
   MessageSquareHeart,
   Layers,
-  Wind,
+  Quote,
   TrendingUp,
   Download,
   Upload,
@@ -47,10 +47,10 @@ const NAV_ITEMS: {
     icon: Layers,
   },
   {
-    id: "pause-ebook",
-    label: "Pause Timer & E-book",
-    shortLabel: "Pause",
-    icon: Wind,
+    id: "quotes",
+    label: "Quotes & Mindset",
+    shortLabel: "Quotes",
+    icon: Quote,
   },
   {
     id: "tracker",

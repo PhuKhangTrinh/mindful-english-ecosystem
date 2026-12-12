@@ -39,13 +39,13 @@ const config: Config = {
       },
       fontFamily: {
         sans: [
-          "Plus Jakarta Sans",
-          "Inter",
           "Segoe UI",
+          "Inter",
           "system-ui",
+          "-apple-system",
           "sans-serif",
         ],
-        serif: ["Lora", "Georgia", "Cambria", "serif"],
+        serif: ["Cambria", "Times New Roman", "Segoe UI", "serif"],
       },
       boxShadow: {
         soft: "0 4px 20px -2px rgba(30, 41, 59, 0.05)",

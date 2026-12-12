@@ -2,10 +2,11 @@
 
 import React, { useEffect, useState } from "react";
 import NavigationShell from "@/components/NavigationShell";
+import QuickStartHero from "@/components/QuickStartHero";
 import MindfulConfidenceCoach from "@/components/MindfulConfidenceCoach";
 import MindfulTalkStudio from "@/components/MindfulTalkStudio";
 import CulturalFlashcards from "@/components/CulturalFlashcards";
-import PauseTimerEbook from "@/components/PauseTimerEbook";
+import InspirationalQuotes from "@/components/InspirationalQuotes";
 import ConfidenceTracker from "@/components/ConfidenceTracker";
 import {
   DEFAULT_ECOSYSTEM_STATE,
@@ -104,20 +105,17 @@ export default function HomePage() {
     });
   };
 
-  const handleCompletePauseSession = () => {
-    setState((prev) => ({
-      ...prev,
-      pauseSessionsCompleted: prev.pauseSessionsCompleted + 1,
-    }));
-  };
-
-  const handleLaunchPracticeFromEbook = (
-    scenarioId: ScenarioId,
-    strategyPrompt: string
-  ) => {
-    setState((prev) => ({ ...prev, lastScenarioId: scenarioId }));
-    setStrategyBanner(strategyPrompt);
-    setActiveTab("studio");
+  const handleToggleFavoriteQuote = (id: string) => {
+    setState((prev) => {
+      const current = prev.favoriteQuoteIds ?? [];
+      const exists = current.includes(id);
+      return {
+        ...prev,
+        favoriteQuoteIds: exists
+          ? current.filter((item) => item !== id)
+          : [...current, id],
+      };
+    });
   };
 
   const handleLaunchFromConfidenceCoach = (
@@ -169,6 +167,8 @@ export default function HomePage() {
         </div>
       )}
 
+      <QuickStartHero activeTab={activeTab} onSelectTab={setActiveTab} />
+
       {activeTab === "confidence-coach" && (
         <MindfulConfidenceCoach
           scenarioId={state.lastScenarioId}
@@ -203,14 +203,24 @@ export default function HomePage() {
       {activeTab === "flashcards" && (
         <CulturalFlashcards
           masteredIds={state.masteredFlashcardIds}
+          accentId={state.selectedAccentId ?? "us-warm"}
+          speechRate={state.speechRate ?? 1.0}
           onToggleMastered={handleToggleMastered}
+          onPracticeInStudio={(scenarioId, opener, strategyLabel) => {
+            setState((prev) => ({ ...prev, lastScenarioId: scenarioId }));
+            setStrategyBanner(`Pragmatic Focus: ${strategyLabel}`);
+            setPracticeOpener(opener);
+            setActiveTab("studio");
+          }}
         />
       )}
 
-      {activeTab === "pause-ebook" && (
-        <PauseTimerEbook
-          onLaunchPractice={handleLaunchPracticeFromEbook}
-          onCompletePauseSession={handleCompletePauseSession}
+      {activeTab === "quotes" && (
+        <InspirationalQuotes
+          favoriteQuoteIds={state.favoriteQuoteIds ?? []}
+          accentId={state.selectedAccentId ?? "us-warm"}
+          speechRate={state.speechRate ?? 1.0}
+          onToggleFavorite={handleToggleFavoriteQuote}
         />
       )}
 

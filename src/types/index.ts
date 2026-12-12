@@ -2,7 +2,7 @@ export type NavTab =
   | "confidence-coach"
   | "studio"
   | "flashcards"
-  | "pause-ebook"
+  | "quotes"
   | "tracker";
 
 export type ScenarioId =
@@ -67,6 +67,11 @@ export interface Scenario {
   suggestedStarters: string[];
 }
 
+export type PolitenessRegister =
+  | "Casual"
+  | "Neutral-Polite"
+  | "Formal-Diplomatic";
+
 export interface PragmaticWordHighlight {
   phrase: string;
   softeningWords: string[];
@@ -77,9 +82,11 @@ export interface PolitenessAnalysis {
   toneLabel: "Mindful & Diplomatic" | "Neutral / Direct" | "Overly Blunt";
   toneScore: number; // 1-100
   isBlunt: boolean;
+  speechActCategory?: FlashcardCategory;
   flaggedPhrases: string[];
   culturalNuance: string;
   casualPeerAlternative: PragmaticWordHighlight;
+  neutralAlternative?: PragmaticWordHighlight;
   formalTeacherAlternative: PragmaticWordHighlight;
   encouragement: string;
   source: "gemini" | "openai" | "local-engine";
@@ -94,40 +101,55 @@ export interface ChatMessage {
 }
 
 export type FlashcardCategory =
-  | "Disagreeing"
-  | "Requesting"
-  | "Interrupting"
-  | "Refusing";
+  | "Disagreeing Politely"
+  | "Making Requests"
+  | "Interrupting & Holding Floor"
+  | "Agreeing & Validating"
+  | "Declining Gracefully"
+  | "Clarification & Silence Repair";
 
 export interface Flashcard {
   id: string;
   category: FlashcardCategory;
   directBlunt: string;
   mindfulPeer: string;
+  mindfulNeutral?: string;
   mindfulFormal: string;
+  usageContext?: string;
   culturalNote: string;
   quizSentence: string; // e.g., "I see your point, ___ I wonder if we could also consider..."
   quizBlankAnswer: string;
   quizOptions: string[];
 }
 
-export interface EbookChapter {
+export interface PragmaticPhraseEntry {
   id: string;
-  number: number;
-  title: string;
-  subtitle: string;
-  readTime: string;
-  linkedScenario: ScenarioId;
-  linkedStrategyPrompt: string;
-  keyTakeaways: string[];
-  sections: {
-    heading: string;
-    body: string;
-    examplePair?: {
-      blunt: string;
-      mindful: string;
-    };
-  }[];
+  category: FlashcardCategory;
+  register: PolitenessRegister;
+  phrase: string;
+  usageContext: string;
+  pragmaticNote: string;
+  softeningWords: string[];
+  linkedScenarioId: ScenarioId;
+}
+
+export type QuoteCategory =
+  | "Learning"
+  | "Confidence"
+  | "Motivation"
+  | "Communication";
+
+export type QuoteLanguage = "en" | "vi";
+
+export interface InspirationalQuote {
+  id: string;
+  originalLanguage: QuoteLanguage;
+  originalQuote: string;
+  translatedQuote: string;
+  author: string;
+  authorContext: string;
+  category: QuoteCategory;
+  mindfulReflection: string;
 }
 
 export interface ConfidenceLogEntry {
@@ -162,10 +184,46 @@ export interface AccentPreset {
 
 export interface MindfulEcosystemState {
   masteredFlashcardIds: string[];
+  favoriteQuoteIds?: string[];
   confidenceLogs: ConfidenceLogEntry[];
   totalPoliteExpressionsUsed: number;
   pauseSessionsCompleted: number;
   lastScenarioId: ScenarioId;
   selectedAccentId?: AccentPresetId;
   speechRate?: 0.85 | 1.0;
+}
+
+export type IeltsPart = "Part 1" | "Part 2" | "Part 3" | "Free Practice";
+
+export interface IeltsExaminerMessage {
+  id: string;
+  role: "examiner" | "user";
+  part: IeltsPart;
+  text: string;
+  cueCardBullets?: string[];
+  timestamp: string;
+}
+
+export interface IeltsCriterionScore {
+  criterion:
+    | "Fluency & Coherence"
+    | "Lexical Resource"
+    | "Grammatical Range & Accuracy"
+    | "Pronunciation & Pragmatic Naturalness";
+  band: number;
+  feedback: string;
+}
+
+export interface IeltsEvaluation {
+  overallBand: number;
+  criteria: IeltsCriterionScore[];
+  strengths: string[];
+  c1c2Upgrades: {
+    originalOrTopicIdea: string;
+    upgradedExpression: string;
+    meaning: string;
+  }[];
+  sampleRewrite: string;
+  encouragement: string;
+  source: "gemini" | "openai" | "local-engine";
 }

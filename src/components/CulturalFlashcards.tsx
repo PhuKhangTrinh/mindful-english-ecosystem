@@ -9,39 +9,100 @@ import {
   ChevronLeft,
   ChevronRight,
   HelpCircle,
+  BookMarked,
+  Sparkles,
+  ArrowRight,
+  Globe,
 } from "lucide-react";
-import { FLASHCARDS } from "@/data/content";
+import {
+  ACCENT_PRESETS,
+  FLASHCARDS,
+  PRAGMATIC_PHRASE_BANK,
+} from "@/data/content";
 import { speakText } from "@/lib/speech";
-import { FlashcardCategory } from "@/types";
+import {
+  AccentPresetId,
+  FlashcardCategory,
+  PolitenessRegister,
+  ScenarioId,
+} from "@/types";
 
 interface CulturalFlashcardsProps {
   masteredIds: string[];
+  accentId?: AccentPresetId;
+  speechRate?: 0.85 | 1.0;
   onToggleMastered: (id: string) => void;
+  onPracticeInStudio?: (
+    scenarioId: ScenarioId,
+    opener: string,
+    strategyLabel: string
+  ) => void;
 }
 
 const CATEGORIES: ("All" | FlashcardCategory)[] = [
   "All",
-  "Disagreeing",
-  "Requesting",
-  "Interrupting",
-  "Refusing",
+  "Disagreeing Politely",
+  "Making Requests",
+  "Interrupting & Holding Floor",
+  "Agreeing & Validating",
+  "Declining Gracefully",
+  "Clarification & Silence Repair",
 ];
+
+const REGISTERS: ("All" | PolitenessRegister)[] = [
+  "All",
+  "Casual",
+  "Neutral-Polite",
+  "Formal-Diplomatic",
+];
+
+const REGISTER_BADGE_STYLE: Record<PolitenessRegister, string> = {
+  Casual: "bg-sage-100 text-sage-800 border-sage-200",
+  "Neutral-Polite": "bg-ivory-200 text-slate-800 border-sage-300",
+  "Formal-Diplomatic": "bg-amber-50 text-amber-800 border-amber-200",
+};
 
 export default function CulturalFlashcards({
   masteredIds,
+  accentId = "us-warm",
+  speechRate = 1.0,
   onToggleMastered,
+  onPracticeInStudio,
 }: CulturalFlashcardsProps) {
   const [category, setCategory] = useState<"All" | FlashcardCategory>("All");
+  const [registerFilter, setRegisterFilter] = useState<
+    "All" | PolitenessRegister
+  >("All");
   const [currentIndex, setCurrentIndex] = useState(0);
   const [isFlipped, setIsFlipped] = useState(false);
   const [selectedQuizOption, setSelectedQuizOption] = useState<string | null>(
     null
   );
 
+  const activeAccent =
+    ACCENT_PRESETS.find((a) => a.id === accentId) ?? ACCENT_PRESETS[0];
+
+  const speakWithAccent = (text: string) => {
+    speakText(text, {
+      rate: speechRate,
+      pitch: activeAccent.pitch,
+      locale: activeAccent.locale,
+      fallbackLocales: activeAccent.fallbackLocales,
+      voiceHints: activeAccent.voiceHints,
+    });
+  };
+
   const filteredCards =
     category === "All"
       ? FLASHCARDS
       : FLASHCARDS.filter((c) => c.category === category);
+
+  const filteredPhrases = PRAGMATIC_PHRASE_BANK.filter((entry) => {
+    const catMatch = category === "All" || entry.category === category;
+    const regMatch =
+      registerFilter === "All" || entry.register === registerFilter;
+    return catMatch && regMatch;
+  });
 
   const safeIndex = currentIndex % Math.max(1, filteredCards.length);
   const card = filteredCards[safeIndex] ?? FLASHCARDS[0];
@@ -65,18 +126,24 @@ export default function CulturalFlashcards({
   const quizCorrect = selectedQuizOption === card.quizBlankAnswer;
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-8">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h2 className="text-xl md:text-2xl font-bold text-slate-900">
             Politeness & Cultural Flashcards
           </h2>
           <p className="text-sm text-slate-600">
-            Compare direct translations with warm, culturally natural English alternatives.
+            Master 6 core speech acts across Casual, Neutral-Polite, and Formal-Diplomatic registers.
           </p>
         </div>
-        <div className="px-3.5 py-1.5 rounded-full bg-sage-100 text-sage-700 text-xs font-semibold">
-          {masteredIds.length} / {FLASHCARDS.length} Mastered
+        <div className="flex items-center gap-2">
+          <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-white border border-sage-200 text-slate-700 text-xs font-medium">
+            <Globe className="w-3.5 h-3.5 text-sage-600" />
+            {activeAccent.badge}
+          </span>
+          <span className="px-3.5 py-1.5 rounded-full bg-sage-100 text-sage-700 text-xs font-semibold">
+            {masteredIds.length} / {FLASHCARDS.length} Mastered
+          </span>
         </div>
       </div>
 
@@ -108,15 +175,15 @@ export default function CulturalFlashcards({
             <motion.div
               animate={{ rotateY: isFlipped ? 180 : 0 }}
               transition={{ duration: 0.45, ease: "easeInOut" }}
-              className="relative w-full min-h-[320px] preserve-3d"
+              className="relative w-full min-h-[380px] preserve-3d"
             >
               {/* FRONT: Direct / Blunt */}
               <div className="absolute inset-0 backface-hidden bg-white rounded-2xl border border-sage-200 shadow-calm p-6 sm:p-8 flex flex-col justify-between">
-                <div className="flex items-center justify-between">
+                <div className="flex items-center justify-between gap-2">
                   <span className="text-xs font-semibold uppercase tracking-wider px-2.5 py-1 rounded-full bg-amber-50 text-amber-700 border border-amber-200">
                     {card.category} • Direct / Blunt
                   </span>
-                  <span className="text-xs text-slate-400 flex items-center gap-1">
+                  <span className="text-xs text-slate-400 flex items-center gap-1 shrink-0">
                     <RotateCw className="w-3.5 h-3.5" />
                     Tap to flip
                   </span>
@@ -129,13 +196,18 @@ export default function CulturalFlashcards({
                   <p className="text-2xl sm:text-3xl font-bold text-slate-900">
                     “{card.directBlunt}”
                   </p>
+                  {card.usageContext && (
+                    <p className="text-xs text-slate-500 max-w-md mx-auto">
+                      Context: {card.usageContext}
+                    </p>
+                  )}
                 </div>
 
                 <div className="flex items-center justify-between pt-3 border-t border-sage-100">
                   <button
                     onClick={(e) => {
                       e.stopPropagation();
-                      speakText(card.directBlunt);
+                      speakWithAccent(card.directBlunt);
                     }}
                     className="inline-flex items-center gap-1.5 text-xs font-medium text-slate-600 hover:text-sage-700 px-3 py-1.5 rounded-lg bg-ivory-100 border border-sage-200"
                   >
@@ -148,53 +220,79 @@ export default function CulturalFlashcards({
                 </div>
               </div>
 
-              {/* BACK: Mindful Alternatives */}
-              <div className="absolute inset-0 backface-hidden rotate-y-180 bg-sage-50 rounded-2xl border border-sage-300 shadow-calm p-6 sm:p-8 flex flex-col justify-between">
-                <div className="flex items-center justify-between">
+              {/* BACK: Mindful Alternatives across 3 Registers */}
+              <div className="absolute inset-0 backface-hidden rotate-y-180 bg-sage-50 rounded-2xl border border-sage-300 shadow-calm p-5 sm:p-6 flex flex-col justify-between overflow-y-auto">
+                <div className="flex items-center justify-between gap-2 mb-2">
                   <span className="text-xs font-semibold uppercase tracking-wider px-2.5 py-1 rounded-full bg-sage-600 text-white">
-                    Mindful English Alternatives
+                    Mindful English • 3 Registers
                   </span>
-                  <span className="text-xs text-sage-700 flex items-center gap-1">
+                  <span className="text-xs text-sage-700 flex items-center gap-1 shrink-0">
                     <RotateCw className="w-3.5 h-3.5" />
                     Tap to flip back
                   </span>
                 </div>
 
-                <div className="space-y-3 my-auto py-3">
-                  <div className="bg-white rounded-xl p-3.5 border border-sage-200 flex items-start justify-between gap-3">
+                <div className="space-y-2 my-auto">
+                  {/* Casual */}
+                  <div className="bg-white rounded-xl p-3 border border-sage-200 flex items-start justify-between gap-3">
                     <div>
                       <p className="text-[11px] font-semibold uppercase text-sage-700">
-                        Casual Peer
+                        Casual (Peer)
                       </p>
-                      <p className="text-sm sm:text-base font-medium text-slate-900 mt-0.5">
+                      <p className="text-sm font-medium text-slate-900 mt-0.5">
                         “{card.mindfulPeer}”
                       </p>
                     </div>
                     <button
                       onClick={(e) => {
                         e.stopPropagation();
-                        speakText(card.mindfulPeer);
+                        speakWithAccent(card.mindfulPeer);
                       }}
                       className="p-2 rounded-lg bg-sage-50 text-sage-700 hover:bg-sage-100 shrink-0"
-                      aria-label="Listen to casual peer phrasing"
+                      aria-label="Listen to casual phrasing"
                     >
                       <Volume2 className="w-4 h-4" />
                     </button>
                   </div>
 
-                  <div className="bg-white rounded-xl p-3.5 border border-sage-200 flex items-start justify-between gap-3">
+                  {/* Neutral-Polite */}
+                  {card.mindfulNeutral && (
+                    <div className="bg-white rounded-xl p-3 border border-sage-200 flex items-start justify-between gap-3">
+                      <div>
+                        <p className="text-[11px] font-semibold uppercase text-slate-600">
+                          Neutral-Polite
+                        </p>
+                        <p className="text-sm font-medium text-slate-900 mt-0.5">
+                          “{card.mindfulNeutral}”
+                        </p>
+                      </div>
+                      <button
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          speakWithAccent(card.mindfulNeutral!);
+                        }}
+                        className="p-2 rounded-lg bg-sage-50 text-sage-700 hover:bg-sage-100 shrink-0"
+                        aria-label="Listen to neutral-polite phrasing"
+                      >
+                        <Volume2 className="w-4 h-4" />
+                      </button>
+                    </div>
+                  )}
+
+                  {/* Formal-Diplomatic */}
+                  <div className="bg-white rounded-xl p-3 border border-sage-200 flex items-start justify-between gap-3">
                     <div>
-                      <p className="text-[11px] font-semibold uppercase text-slate-600">
-                        Formal / Teacher
+                      <p className="text-[11px] font-semibold uppercase text-amber-700">
+                        Formal-Diplomatic
                       </p>
-                      <p className="text-sm sm:text-base font-medium text-slate-900 mt-0.5">
+                      <p className="text-sm font-medium text-slate-900 mt-0.5">
                         “{card.mindfulFormal}”
                       </p>
                     </div>
                     <button
                       onClick={(e) => {
                         e.stopPropagation();
-                        speakText(card.mindfulFormal);
+                        speakWithAccent(card.mindfulFormal);
                       }}
                       className="p-2 rounded-lg bg-sage-50 text-sage-700 hover:bg-sage-100 shrink-0"
                       aria-label="Listen to formal phrasing"
@@ -203,8 +301,8 @@ export default function CulturalFlashcards({
                     </button>
                   </div>
 
-                  <p className="text-xs text-slate-700 leading-relaxed bg-white/70 rounded-lg px-3 py-2">
-                    <strong>Cultural Note:</strong> {card.culturalNote}
+                  <p className="text-xs text-slate-700 leading-relaxed bg-white/80 rounded-lg px-3 py-2">
+                    <strong>Face-Saving Note:</strong> {card.culturalNote}
                   </p>
                 </div>
               </div>
@@ -302,6 +400,102 @@ export default function CulturalFlashcards({
           )}
         </div>
       </div>
+
+      {/* 3-Register Pragmatic Phrase Bank */}
+      <section className="bg-white rounded-2xl border border-sage-200 shadow-calm p-5 sm:p-6 space-y-4">
+        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-sage-100 pb-4">
+          <div className="flex items-center gap-2.5">
+            <BookMarked className="w-5 h-5 text-sage-600" />
+            <div>
+              <h3 className="text-base sm:text-lg font-bold text-slate-900">
+                Pragmatic Phrase Bank ({filteredPhrases.length} expressions)
+              </h3>
+              <p className="text-xs text-slate-600">
+                Filter by speech act and politeness register, listen with {activeAccent.badge}, or practice directly in MindfulTalk AI.
+              </p>
+            </div>
+          </div>
+
+          {/* Register Filter Pills */}
+          <div className="flex flex-wrap gap-1.5">
+            {REGISTERS.map((reg) => (
+              <button
+                key={reg}
+                onClick={() => setRegisterFilter(reg)}
+                className={`px-3 py-1.5 rounded-lg text-xs font-medium border transition ${
+                  registerFilter === reg
+                    ? "bg-slate-800 text-white border-slate-800"
+                    : "bg-ivory-100 text-slate-700 border-sage-200 hover:bg-sage-50"
+                }`}
+              >
+                {reg}
+              </button>
+            ))}
+          </div>
+        </div>
+
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
+          {filteredPhrases.map((entry) => (
+            <div
+              key={entry.id}
+              className="rounded-xl border border-sage-200 bg-ivory-100/70 p-4 flex flex-col justify-between gap-3"
+            >
+              <div className="space-y-2">
+                <div className="flex items-center justify-between gap-2 flex-wrap">
+                  <span className="text-[11px] font-semibold text-sage-700">
+                    {entry.category}
+                  </span>
+                  <span
+                    className={`text-[11px] font-semibold px-2 py-0.5 rounded-full border ${
+                      REGISTER_BADGE_STYLE[entry.register]
+                    }`}
+                  >
+                    {entry.register}
+                  </span>
+                </div>
+
+                <p className="text-sm sm:text-base font-semibold text-slate-900 leading-snug">
+                  “{entry.phrase}”
+                </p>
+
+                <p className="text-xs text-slate-600">
+                  <strong>When to use:</strong> {entry.usageContext}
+                </p>
+                <p className="text-xs text-slate-600">
+                  <strong>Face-saving note:</strong> {entry.pragmaticNote}
+                </p>
+              </div>
+
+              <div className="flex items-center justify-between gap-2 pt-2 border-t border-sage-200/70">
+                <button
+                  onClick={() => speakWithAccent(entry.phrase)}
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white border border-sage-200 text-xs font-medium text-slate-700 hover:bg-sage-50"
+                >
+                  <Volume2 className="w-3.5 h-3.5 text-sage-600" />
+                  Listen
+                </button>
+
+                {onPracticeInStudio && (
+                  <button
+                    onClick={() =>
+                      onPracticeInStudio(
+                        entry.linkedScenarioId,
+                        entry.phrase,
+                        `${entry.category} (${entry.register})`
+                      )
+                    }
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-sage-600 text-white text-xs font-medium hover:bg-sage-700"
+                  >
+                    <Sparkles className="w-3.5 h-3.5" />
+                    Practice in Studio
+                    <ArrowRight className="w-3.5 h-3.5" />
+                  </button>
+                )}
+              </div>
+            </div>
+          ))}
+        </div>
+      </section>
     </div>
   );
 }

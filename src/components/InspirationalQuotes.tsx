@@ -1,0 +1,958 @@
+"use client";
+
+import React, { useMemo, useRef, useState } from "react";
+import {
+  Award,
+  Bookmark,
+  Globe,
+  GraduationCap,
+  Mic,
+  MicOff,
+  Quote,
+  RotateCcw,
+  Send,
+  Shuffle,
+  Sparkles,
+  Volume2,
+} from "lucide-react";
+import { ACCENT_PRESETS, INSPIRATIONAL_QUOTES } from "@/data/content";
+import {
+  createSpeechRecognition,
+  speakText,
+  SpeechRecognitionLike,
+} from "@/lib/speech";
+import {
+  AccentPresetId,
+  IeltsEvaluation,
+  IeltsExaminerMessage,
+  IeltsPart,
+  InspirationalQuote,
+  QuoteCategory,
+  QuoteLanguage,
+} from "@/types";
+
+interface InspirationalQuotesProps {
+  favoriteQuoteIds: string[];
+  accentId?: AccentPresetId;
+  speechRate?: 0.85 | 1.0;
+  onToggleFavorite: (id: string) => void;
+}
+
+const CATEGORIES: ("All" | QuoteCategory)[] = [
+  "All",
+  "Learning",
+  "Confidence",
+  "Motivation",
+  "Communication",
+];
+
+const LANGUAGES: { id: "All" | QuoteLanguage; label: string }[] = [
+  { id: "All", label: "All" },
+  { id: "en", label: "English" },
+  { id: "vi", label: "Vietnamese" },
+];
+
+const IELTS_PARTS: IeltsPart[] = [
+  "Part 1",
+  "Part 2",
+  "Part 3",
+  "Free Practice",
+];
+
+const QUICK_TOPICS = [
+  "Overcoming anxiety when speaking English in meetings",
+  "Describe a teacher or mentor who inspired your learning",
+  "Should schools teach communication & emotional intelligence?",
+];
+
+const CATEGORY_BADGE: Record<QuoteCategory, string> = {
+  Learning: "bg-sage-100 text-sage-800 border-sage-200",
+  Confidence: "bg-amber-50 text-amber-800 border-amber-200",
+  Motivation: "bg-ivory-200 text-slate-800 border-sage-300",
+  Communication: "bg-sage-50 text-sage-700 border-sage-200",
+};
+
+function getEnglishText(quote: InspirationalQuote): string {
+  return quote.originalLanguage === "en"
+    ? quote.originalQuote
+    : quote.translatedQuote;
+}
+
+function getDailyQuoteIndex(): number {
+  const now = new Date();
+  const start = new Date(now.getFullYear(), 0, 0);
+  const diff = now.getTime() - start.getTime();
+  const dayOfYear = Math.floor(diff / (1000 * 60 * 60 * 24));
+  return dayOfYear % INSPIRATIONAL_QUOTES.length;
+}
+
+export default function InspirationalQuotes({
+  favoriteQuoteIds,
+  accentId = "us-warm",
+  speechRate = 1.0,
+  onToggleFavorite,
+}: InspirationalQuotesProps) {
+  // Right column: Quotes Hub state
+  const [categoryFilter, setCategoryFilter] = useState<"All" | QuoteCategory>(
+    "All"
+  );
+  const [languageFilter, setLanguageFilter] = useState<"All" | QuoteLanguage>(
+    "All"
+  );
+  const [savedOnly, setSavedOnly] = useState(false);
+  const [featuredIndex, setFeaturedIndex] = useState<number>(() =>
+    getDailyQuoteIndex()
+  );
+
+  // Left column: Free-Practice & IELTS Speaking Examiner AI state
+  const [topicInput, setTopicInput] = useState("");
+  const [activeTopic, setActiveTopic] = useState<string | null>(null);
+  const [selectedPart, setSelectedPart] = useState<IeltsPart>("Part 1");
+  const [examinerMessages, setExaminerMessages] = useState<
+    IeltsExaminerMessage[]
+  >([]);
+  const [answerInput, setAnswerInput] = useState("");
+  const [isLoadingQuestion, setIsLoadingQuestion] = useState(false);
+  const [isEvaluating, setIsEvaluating] = useState(false);
+  const [evaluation, setEvaluation] = useState<IeltsEvaluation | null>(null);
+  const [isRecording, setIsRecording] = useState(false);
+  const [speechNotice, setSpeechNotice] = useState<string | null>(null);
+  const recognitionRef = useRef<SpeechRecognitionLike | null>(null);
+
+  const activeAccent =
+    ACCENT_PRESETS.find((a) => a.id === accentId) ?? ACCENT_PRESETS[0];
+
+  const speakWithActiveAccent = (text: string) => {
+    speakText(text, {
+      rate: speechRate,
+      pitch: activeAccent.pitch,
+      locale: activeAccent.locale,
+      fallbackLocales: activeAccent.fallbackLocales,
+      voiceHints: activeAccent.voiceHints,
+    });
+  };
+
+  const featuredQuote =
+    INSPIRATIONAL_QUOTES[featuredIndex % INSPIRATIONAL_QUOTES.length] ??
+    INSPIRATIONAL_QUOTES[0];
+  const isFeaturedSaved = favoriteQuoteIds.includes(featuredQuote.id);
+
+  const filteredQuotes = useMemo(() => {
+    return INSPIRATIONAL_QUOTES.filter((q) => {
+      const catOk = categoryFilter === "All" || q.category === categoryFilter;
+      const langOk =
+        languageFilter === "All" || q.originalLanguage === languageFilter;
+      const savedOk = !savedOnly || favoriteQuoteIds.includes(q.id);
+      return catOk && langOk && savedOk;
+    });
+  }, [categoryFilter, languageFilter, savedOnly, favoriteQuoteIds]);
+
+  const startExaminerSession = async (
+    customTopic?: string,
+    overridePart?: IeltsPart
+  ) => {
+    const chosenTopic = (customTopic ?? topicInput).trim();
+    if (!chosenTopic) return;
+
+    const partToUse = overridePart ?? selectedPart;
+    setActiveTopic(chosenTopic);
+    setTopicInput(chosenTopic);
+    setExaminerMessages([]);
+    setEvaluation(null);
+    setIsLoadingQuestion(true);
+
+    try {
+      const res = await fetch("/api/ielts-coach", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          action: "question",
+          topic: chosenTopic,
+          part: partToUse,
+          history: [],
+        }),
+      });
+      const data = await res.json();
+      const qText =
+        data.examinerQuestion ??
+        `Let's discuss "${chosenTopic}". How does this topic relate to your experience?`;
+      setExaminerMessages([
+        {
+          id: `ex-${Date.now()}`,
+          role: "examiner",
+          part: data.nextPart ?? partToUse,
+          text: qText,
+          cueCardBullets: Array.isArray(data.cueCardBullets)
+            ? data.cueCardBullets
+            : undefined,
+          timestamp: new Date().toLocaleTimeString([], {
+            hour: "2-digit",
+            minute: "2-digit",
+          }),
+        },
+      ]);
+    } catch {
+      setExaminerMessages([
+        {
+          id: `ex-${Date.now()}`,
+          role: "examiner",
+          part: partToUse,
+          text: `Let's explore "${chosenTopic}". Could you share your initial thoughts on why this matters to you?`,
+          timestamp: new Date().toLocaleTimeString([], {
+            hour: "2-digit",
+            minute: "2-digit",
+          }),
+        },
+      ]);
+    } finally {
+      setIsLoadingQuestion(false);
+    }
+  };
+
+  const handleSendAnswer = async () => {
+    const trimmed = answerInput.trim();
+    if (!trimmed || !activeTopic || isLoadingQuestion) return;
+
+    const userMsg: IeltsExaminerMessage = {
+      id: `user-${Date.now()}`,
+      role: "user",
+      part: selectedPart,
+      text: trimmed,
+      timestamp: new Date().toLocaleTimeString([], {
+        hour: "2-digit",
+        minute: "2-digit",
+      }),
+    };
+
+    const nextMessages = [...examinerMessages, userMsg];
+    setExaminerMessages(nextMessages);
+    setAnswerInput("");
+    setIsLoadingQuestion(true);
+
+    try {
+      const res = await fetch("/api/ielts-coach", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          action: "question",
+          topic: activeTopic,
+          part: selectedPart,
+          history: nextMessages.map((m) => ({ role: m.role, text: m.text })),
+        }),
+      });
+      const data = await res.json();
+      const examinerMsg: IeltsExaminerMessage = {
+        id: `ex-${Date.now() + 1}`,
+        role: "examiner",
+        part: data.nextPart ?? selectedPart,
+        text: data.examinerQuestion,
+        cueCardBullets: Array.isArray(data.cueCardBullets)
+          ? data.cueCardBullets
+          : undefined,
+        timestamp: new Date().toLocaleTimeString([], {
+          hour: "2-digit",
+          minute: "2-digit",
+        }),
+      };
+      setExaminerMessages((prev) => [...prev, examinerMsg]);
+    } catch {
+      // Keep conversation intact even if network hiccups
+    } finally {
+      setIsLoadingQuestion(false);
+    }
+  };
+
+  const handleEvaluateSpeaking = async () => {
+    if (!activeTopic || isEvaluating) return;
+    const userTurns = examinerMessages.filter((m) => m.role === "user");
+    if (userTurns.length === 0) return;
+
+    setIsEvaluating(true);
+    try {
+      const res = await fetch("/api/ielts-coach", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          action: "evaluate",
+          topic: activeTopic,
+          part: selectedPart,
+          history: examinerMessages.map((m) => ({
+            role: m.role,
+            text: m.text,
+          })),
+        }),
+      });
+      const data = await res.json();
+      if (data.evaluation) {
+        setEvaluation(data.evaluation);
+      }
+    } finally {
+      setIsEvaluating(false);
+    }
+  };
+
+  const toggleRecording = () => {
+    if (isRecording) {
+      recognitionRef.current?.stop();
+      setIsRecording(false);
+      return;
+    }
+
+    const rec = createSpeechRecognition(activeAccent.locale);
+
+    if (!rec) {
+      setSpeechNotice(
+        "Voice recognition is not supported in this browser. Please type your response below."
+      );
+      return;
+    }
+
+    rec.onresult = (event) => {
+      let combined = "";
+      for (let i = 0; i < event.results.length; i += 1) {
+        combined += event.results[i][0]?.transcript ?? "";
+      }
+      setAnswerInput(combined.trim());
+    };
+
+    rec.onerror = (event) => {
+      setSpeechNotice(
+        event.error === "not-allowed"
+          ? "Microphone permission was denied. You can still type your response below."
+          : "Voice input had a hiccup — feel free to type or try again."
+      );
+      setIsRecording(false);
+    };
+
+    rec.onend = () => {
+      setIsRecording(false);
+    };
+
+    setSpeechNotice(null);
+    recognitionRef.current = rec;
+    rec.start();
+    setIsRecording(true);
+  };
+
+  const handleResetSession = () => {
+    recognitionRef.current?.stop();
+    setIsRecording(false);
+    setActiveTopic(null);
+    setExaminerMessages([]);
+    setEvaluation(null);
+    setAnswerInput("");
+  };
+
+  const userTurnCount = examinerMessages.filter((m) => m.role === "user").length;
+
+  return (
+    <div className="space-y-5">
+      {/* Header */}
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h2 className="text-xl md:text-2xl font-bold text-slate-900">
+            Quotes &amp; Free-Practice IELTS Examiner
+          </h2>
+          <p className="text-sm text-slate-600">
+            Practice any custom topic with an interactive IELTS Speaking Examiner on the left, while drawing inspiration from bilingual quotes on the right.
+          </p>
+        </div>
+
+        <div className="flex items-center gap-2">
+          <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-white border border-sage-200 text-slate-700 text-xs font-medium">
+            <Globe className="w-3.5 h-3.5 text-sage-600" />
+            {activeAccent.badge}
+          </span>
+          <span className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-amber-50 border border-amber-200 text-amber-800 text-xs font-semibold">
+            <Bookmark className="w-3.5 h-3.5" />
+            {favoriteQuoteIds.length} Saved
+          </span>
+        </div>
+      </div>
+
+      {/* Split-Screen Workspace */}
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+        {/* LEFT COLUMN: Free-Practice & IELTS Speaking Examiner AI */}
+        <section className="lg:col-span-6 bg-white rounded-2xl border border-sage-200 shadow-calm p-5 sm:p-6 space-y-4">
+          <div className="flex items-center justify-between gap-2 border-b border-sage-100 pb-3.5">
+            <div className="flex items-center gap-2.5">
+              <div className="w-9 h-9 rounded-xl bg-sage-600 text-white flex items-center justify-center shrink-0">
+                <GraduationCap className="w-5 h-5" />
+              </div>
+              <div>
+                <h3 className="text-base font-bold text-slate-900">
+                  Free-Practice &amp; IELTS Speaking Examiner
+                </h3>
+                <p className="text-xs text-slate-500">
+                  Custom topics, Part 1–3 follow-ups &amp; Band-style evaluation
+                </p>
+              </div>
+            </div>
+
+            {activeTopic && (
+              <button
+                onClick={handleResetSession}
+                className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-ivory-100 border border-sage-200 text-xs font-medium text-slate-700 hover:bg-sage-50"
+              >
+                <RotateCcw className="w-3.5 h-3.5" />
+                New Topic
+              </button>
+            )}
+          </div>
+
+          {/* Topic Setup (when no active session or switching) */}
+          {!activeTopic ? (
+            <div className="space-y-4">
+              <div>
+                <label
+                  htmlFor="ielts-topic-input"
+                  className="block text-xs font-semibold text-slate-700 mb-1.5"
+                >
+                  Enter any topic, IELTS question, or real-life scenario
+                </label>
+                <textarea
+                  id="ielts-topic-input"
+                  rows={3}
+                  value={topicInput}
+                  onChange={(e) => setTopicInput(e.target.value)}
+                  placeholder="e.g., Describe a time you stayed calm under pressure, or paste an IELTS Part 2/3 prompt..."
+                  className="w-full rounded-xl border border-sage-200 bg-ivory-100/70 px-3.5 py-2.5 text-sm text-slate-800 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-sage-400"
+                />
+              </div>
+
+              {/* Part Selector */}
+              <div className="space-y-1.5">
+                <span className="text-xs font-semibold text-slate-700">
+                  Starting Format
+                </span>
+                <div className="flex flex-wrap gap-1.5">
+                  {IELTS_PARTS.map((part) => (
+                    <button
+                      key={part}
+                      onClick={() => setSelectedPart(part)}
+                      className={`px-3 py-1.5 rounded-lg text-xs font-medium border transition ${
+                        selectedPart === part
+                          ? "bg-slate-800 text-white border-slate-800"
+                          : "bg-ivory-100 text-slate-700 border-sage-200 hover:bg-sage-50"
+                      }`}
+                    >
+                      {part}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              {/* Quick Topic Starters */}
+              <div className="space-y-1.5">
+                <span className="text-xs font-semibold text-slate-600">
+                  Or try a quick prompt:
+                </span>
+                <div className="flex flex-wrap gap-1.5">
+                  {QUICK_TOPICS.map((qt) => (
+                    <button
+                      key={qt}
+                      onClick={() => startExaminerSession(qt)}
+                      className="text-left text-xs px-3 py-1.5 rounded-xl bg-sage-50 border border-sage-200 text-sage-800 hover:bg-sage-100 transition"
+                    >
+                      {qt}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              <button
+                onClick={() => startExaminerSession()}
+                disabled={!topicInput.trim() || isLoadingQuestion}
+                className="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-sage-600 text-white text-sm font-semibold hover:bg-sage-700 disabled:opacity-50 transition"
+              >
+                <Sparkles className="w-4 h-4" />
+                {isLoadingQuestion
+                  ? "Starting Examiner..."
+                  : "Start Examiner Session"}
+              </button>
+            </div>
+          ) : (
+            <div className="space-y-4">
+              {/* Active Topic Pill */}
+              <div className="px-3.5 py-2.5 rounded-xl bg-sage-50 border border-sage-200 flex items-center justify-between gap-2">
+                <p className="text-xs text-slate-700">
+                  <strong className="text-sage-800">Topic:</strong> {activeTopic}
+                </p>
+                <span className="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-white border border-sage-200 text-sage-700 shrink-0">
+                  {selectedPart}
+                </span>
+              </div>
+
+              {/* Conversation Thread */}
+              <div className="space-y-3 max-h-[340px] overflow-y-auto pr-1">
+                {examinerMessages.map((msg) => (
+                  <div
+                    key={msg.id}
+                    className={`rounded-2xl p-3.5 text-sm ${
+                      msg.role === "examiner"
+                        ? "bg-ivory-100 border border-sage-200 text-slate-800"
+                        : "bg-sage-600 text-white ml-6"
+                    }`}
+                  >
+                    <div className="flex items-center justify-between gap-2 mb-1">
+                      <span
+                        className={`text-[11px] font-semibold uppercase tracking-wide ${
+                          msg.role === "examiner"
+                            ? "text-sage-700"
+                            : "text-sage-100"
+                        }`}
+                      >
+                        {msg.role === "examiner"
+                          ? `IELTS Examiner • ${msg.part}`
+                          : "Your Response"}
+                      </span>
+                      {msg.role === "examiner" && (
+                        <button
+                          onClick={() => speakWithActiveAccent(msg.text)}
+                          className="p-1 rounded-lg bg-white border border-sage-200 text-slate-600 hover:text-sage-700"
+                          title={`Listen in ${activeAccent.badge}`}
+                        >
+                          <Volume2 className="w-3.5 h-3.5" />
+                        </button>
+                      )}
+                    </div>
+
+                    <p className="leading-relaxed">{msg.text}</p>
+
+                    {msg.cueCardBullets && msg.cueCardBullets.length > 0 && (
+                      <ul className="mt-2.5 space-y-1 bg-white/90 rounded-xl p-3 border border-sage-200 text-xs text-slate-700 list-disc list-inside">
+                        <li className="list-none font-semibold text-amber-800 mb-1">
+                          You should say:
+                        </li>
+                        {msg.cueCardBullets.map((b, idx) => (
+                          <li key={idx}>{b}</li>
+                        ))}
+                      </ul>
+                    )}
+                  </div>
+                ))}
+
+                {isLoadingQuestion && (
+                  <div className="rounded-2xl p-3.5 bg-ivory-100 border border-sage-200 text-xs text-slate-500 italic">
+                    Examiner is preparing the next question...
+                  </div>
+                )}
+              </div>
+
+              {speechNotice && (
+                <p className="text-xs text-amber-800 bg-amber-50 border border-amber-200 rounded-xl px-3 py-2">
+                  {speechNotice}
+                </p>
+              )}
+
+              {/* Answer Input + Voice + Send */}
+              <div className="space-y-2.5">
+                <div className="flex items-end gap-2">
+                  <button
+                    type="button"
+                    onClick={toggleRecording}
+                    className={`p-3 rounded-xl border transition shrink-0 ${
+                      isRecording
+                        ? "bg-amber-600 text-white border-amber-600 animate-pulse"
+                        : "bg-ivory-100 text-slate-700 border-sage-200 hover:bg-sage-50"
+                    }`}
+                    title={isRecording ? "Stop voice input" : "Speak response"}
+                  >
+                    {isRecording ? (
+                      <MicOff className="w-4 h-4" />
+                    ) : (
+                      <Mic className="w-4 h-4" />
+                    )}
+                  </button>
+
+                  <textarea
+                    rows={2}
+                    value={answerInput}
+                    onChange={(e) => setAnswerInput(e.target.value)}
+                    onKeyDown={(e) => {
+                      if (e.key === "Enter" && !e.shiftKey) {
+                        e.preventDefault();
+                        handleSendAnswer();
+                      }
+                    }}
+                    placeholder="Speak or type your response here (2–4 sentences recommended)..."
+                    className="flex-1 rounded-xl border border-sage-200 bg-ivory-100/70 px-3.5 py-2 text-sm text-slate-800 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-sage-400"
+                  />
+
+                  <button
+                    type="button"
+                    onClick={handleSendAnswer}
+                    disabled={!answerInput.trim() || isLoadingQuestion}
+                    className="p-3 rounded-xl bg-sage-600 text-white hover:bg-sage-700 disabled:opacity-50 transition shrink-0"
+                    aria-label="Send response"
+                  >
+                    <Send className="w-4 h-4" />
+                  </button>
+                </div>
+
+                {/* Evaluate / Score My Speaking Button */}
+                <button
+                  type="button"
+                  onClick={handleEvaluateSpeaking}
+                  disabled={userTurnCount === 0 || isEvaluating}
+                  className="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-amber-600 text-white text-xs sm:text-sm font-semibold hover:bg-amber-700 disabled:opacity-40 transition"
+                >
+                  <Award className="w-4 h-4" />
+                  {isEvaluating
+                    ? "Scoring Your Speaking..."
+                    : "Evaluate / Score My Speaking"}
+                </button>
+              </div>
+
+              {/* IELTS Structured Evaluation Results */}
+              {evaluation && (
+                <div className="rounded-2xl bg-sage-50/70 border border-sage-300 p-4 space-y-4">
+                  <div className="flex flex-wrap items-center justify-between gap-2 border-b border-sage-200 pb-3">
+                    <div>
+                      <p className="text-xs font-semibold uppercase tracking-wide text-sage-700">
+                        IELTS Speaking Assessment
+                      </p>
+                      <p className="text-lg font-bold text-slate-900">
+                        Estimated Band: {evaluation.overallBand.toFixed(1)}
+                      </p>
+                    </div>
+                    <span className="text-[11px] font-medium px-2.5 py-1 rounded-full bg-white border border-sage-200 text-slate-600">
+                      {evaluation.source === "local-engine"
+                        ? "Local Examiner"
+                        : evaluation.source === "gemini"
+                          ? "Gemini AI"
+                          : "OpenAI"}
+                    </span>
+                  </div>
+
+                  {/* 4 Criteria */}
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                    {evaluation.criteria.map((c) => (
+                      <div
+                        key={c.criterion}
+                        className="bg-white rounded-xl p-3 border border-sage-200 space-y-1"
+                      >
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="text-xs font-bold text-slate-800">
+                            {c.criterion}
+                          </span>
+                          <span className="text-xs font-bold px-2 py-0.5 rounded-md bg-sage-100 text-sage-800">
+                            {c.band.toFixed(1)}
+                          </span>
+                        </div>
+                        <p className="text-[11px] text-slate-600 leading-relaxed">
+                          {c.feedback}
+                        </p>
+                      </div>
+                    ))}
+                  </div>
+
+                  {/* C1-C2 Upgrades */}
+                  {evaluation.c1c2Upgrades.length > 0 && (
+                    <div className="bg-white rounded-xl p-3 border border-sage-200 space-y-2">
+                      <p className="text-xs font-bold text-amber-800">
+                        C1–C2 Vocabulary &amp; Idiom Upgrades
+                      </p>
+                      <div className="space-y-1.5">
+                        {evaluation.c1c2Upgrades.map((up, i) => (
+                          <div key={i} className="text-xs text-slate-700">
+                            <span className="font-semibold text-sage-800">
+                              “{up.upgradedExpression}”
+                            </span>{" "}
+                            <span className="text-slate-500">
+                              ({up.meaning})
+                            </span>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+
+                  {/* Sample Rewrite */}
+                  <div className="bg-white rounded-xl p-3 border border-sage-200 space-y-1.5">
+                    <div className="flex items-center justify-between gap-2">
+                      <p className="text-xs font-bold text-slate-800">
+                        Natural Band 7.5+ Sample Rewrite
+                      </p>
+                      <button
+                        onClick={() =>
+                          speakWithActiveAccent(evaluation.sampleRewrite)
+                        }
+                        className="p-1.5 rounded-lg bg-sage-50 text-sage-700 hover:bg-sage-100"
+                        title="Listen to sample rewrite"
+                      >
+                        <Volume2 className="w-3.5 h-3.5" />
+                      </button>
+                    </div>
+                    <p className="text-xs text-slate-700 leading-relaxed italic">
+                      “{evaluation.sampleRewrite}”
+                    </p>
+                  </div>
+
+                  <p className="text-xs text-sage-800 font-medium">
+                    {evaluation.encouragement}
+                  </p>
+                </div>
+              )}
+            </div>
+          )}
+        </section>
+
+        {/* RIGHT COLUMN: Bilingual Motivational & Learning Quotes Hub */}
+        <section className="lg:col-span-6 space-y-4">
+          {/* Quote of the Day Highlight Card */}
+          <div className="bg-gradient-to-br from-sage-50 via-white to-amber-50/50 rounded-2xl border border-sage-200 shadow-calm p-5 space-y-3.5">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-sage-600 text-white text-xs font-semibold">
+                <Sparkles className="w-3.5 h-3.5" />
+                Quote of the Day
+              </div>
+              <div className="flex items-center gap-2">
+                <span
+                  className={`text-[11px] font-semibold px-2.5 py-0.5 rounded-full border ${
+                    CATEGORY_BADGE[featuredQuote.category]
+                  }`}
+                >
+                  {featuredQuote.category}
+                </span>
+                <button
+                  onClick={() =>
+                    setFeaturedIndex(
+                      (prev) => (prev + 1) % INSPIRATIONAL_QUOTES.length
+                    )
+                  }
+                  className="inline-flex items-center gap-1 px-2.5 py-1 rounded-xl bg-white border border-sage-200 text-xs font-medium text-slate-700 hover:bg-sage-50 transition"
+                >
+                  <Shuffle className="w-3.5 h-3.5 text-sage-600" />
+                  Next Quote
+                </button>
+              </div>
+            </div>
+
+            <div className="flex items-start gap-2.5">
+              <Quote className="w-6 h-6 text-sage-400 shrink-0 mt-0.5" />
+              <div className="space-y-1.5">
+                <p className="font-sans text-base sm:text-lg font-semibold text-slate-900 leading-relaxed">
+                  “{featuredQuote.originalQuote}”
+                </p>
+                <p className="font-sans text-xs sm:text-sm text-slate-600 italic leading-relaxed">
+                  {featuredQuote.originalLanguage === "en"
+                    ? "Tiếng Việt:"
+                    : "English:"}{" "}
+                  “{featuredQuote.translatedQuote}”
+                </p>
+              </div>
+            </div>
+
+            <div className="pl-8 space-y-2">
+              <p className="text-xs font-semibold text-slate-900">
+                — {featuredQuote.author}{" "}
+                <span className="font-normal text-slate-500">
+                  • {featuredQuote.authorContext}
+                </span>
+              </p>
+              <div className="bg-white/90 border border-sage-200/80 rounded-xl px-3.5 py-2 text-xs text-slate-700">
+                <strong className="text-sage-700">Mindful Reflection:</strong>{" "}
+                {featuredQuote.mindfulReflection}
+              </div>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-2 pl-8">
+              <button
+                onClick={() =>
+                  speakWithActiveAccent(getEnglishText(featuredQuote))
+                }
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-sage-600 text-white text-xs font-semibold hover:bg-sage-700 transition"
+              >
+                <Volume2 className="w-3.5 h-3.5" />
+                Listen (EN)
+              </button>
+              <button
+                onClick={() => onToggleFavorite(featuredQuote.id)}
+                className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold border transition ${
+                  isFeaturedSaved
+                    ? "bg-amber-50 border-amber-300 text-amber-800"
+                    : "bg-white border-sage-200 text-slate-700 hover:bg-sage-50"
+                }`}
+              >
+                <Bookmark
+                  className={`w-3.5 h-3.5 ${
+                    isFeaturedSaved ? "fill-amber-500 text-amber-600" : ""
+                  }`}
+                />
+                {isFeaturedSaved ? "Saved" : "Save Quote"}
+              </button>
+              <button
+                onClick={() =>
+                  startExaminerSession(
+                    `Discuss this quote by ${featuredQuote.author}: "${getEnglishText(
+                      featuredQuote
+                    )}"`,
+                    "Part 3"
+                  )
+                }
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white border border-sage-200 text-xs font-semibold text-sage-700 hover:bg-sage-50 transition"
+              >
+                <GraduationCap className="w-3.5 h-3.5" />
+                Discuss in Examiner
+              </button>
+            </div>
+          </div>
+
+          {/* Quote Filters */}
+          <div className="bg-white rounded-2xl border border-sage-200 p-3.5 shadow-soft space-y-2.5">
+            <div className="flex flex-wrap gap-1.5">
+              {CATEGORIES.map((cat) => (
+                <button
+                  key={cat}
+                  onClick={() => setCategoryFilter(cat)}
+                  className={`px-2.5 py-1 rounded-lg text-xs font-medium border transition ${
+                    categoryFilter === cat
+                      ? "bg-sage-600 text-white border-sage-600"
+                      : "bg-ivory-100 text-slate-700 border-sage-200 hover:bg-sage-50"
+                  }`}
+                >
+                  {cat}
+                </button>
+              ))}
+            </div>
+
+            <div className="flex flex-wrap items-center gap-1.5">
+              {LANGUAGES.map((lang) => (
+                <button
+                  key={lang.id}
+                  onClick={() => setLanguageFilter(lang.id)}
+                  className={`px-2.5 py-1 rounded-lg text-xs font-medium border transition ${
+                    languageFilter === lang.id
+                      ? "bg-slate-800 text-white border-slate-800"
+                      : "bg-white text-slate-700 border-sage-200 hover:bg-sage-50"
+                  }`}
+                >
+                  {lang.label}
+                </button>
+              ))}
+
+              <button
+                onClick={() => setSavedOnly((s) => !s)}
+                className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-medium border transition ${
+                  savedOnly
+                    ? "bg-amber-600 text-white border-amber-600"
+                    : "bg-white text-slate-700 border-sage-200 hover:bg-amber-50"
+                }`}
+              >
+                <Bookmark className="w-3 h-3" />
+                Saved Only
+              </button>
+            </div>
+          </div>
+
+          {/* Bilingual Quotes List */}
+          {filteredQuotes.length === 0 ? (
+            <div className="bg-white rounded-2xl border border-sage-200 p-6 text-center space-y-1.5">
+              <p className="text-sm font-semibold text-slate-800">
+                No quotes match the current filters.
+              </p>
+              <p className="text-xs text-slate-500">
+                Try switching back to All or turning off Saved Only.
+              </p>
+            </div>
+          ) : (
+            <div className="space-y-3 max-h-[580px] overflow-y-auto pr-1">
+              {filteredQuotes.map((quote) => {
+                const isSaved = favoriteQuoteIds.includes(quote.id);
+                return (
+                  <article
+                    key={quote.id}
+                    className="bg-white rounded-2xl border border-sage-200 shadow-soft p-4 space-y-2.5"
+                  >
+                    <div className="flex items-center justify-between gap-2 flex-wrap">
+                      <span
+                        className={`text-[11px] font-semibold px-2 py-0.5 rounded-full border ${
+                          CATEGORY_BADGE[quote.category]
+                        }`}
+                      >
+                        {quote.category}
+                      </span>
+                      <span className="text-[11px] font-medium px-2 py-0.5 rounded-full bg-ivory-100 text-slate-600 border border-sage-200">
+                        {quote.originalLanguage === "en"
+                          ? "Original: English"
+                          : "Original: Tiếng Việt"}
+                      </span>
+                    </div>
+
+                    <p className="font-sans text-sm sm:text-base font-semibold text-slate-900 leading-relaxed">
+                      “{quote.originalQuote}”
+                    </p>
+
+                    <p className="font-sans text-xs text-slate-600 italic leading-relaxed bg-ivory-100/80 rounded-xl px-3 py-2 border border-sage-100">
+                      {quote.originalLanguage === "en" ? "VN:" : "EN:"} “
+                      {quote.translatedQuote}”
+                    </p>
+
+                    <p className="text-xs font-bold text-slate-800">
+                      {quote.author}{" "}
+                      <span className="font-normal text-[11px] text-slate-500">
+                        • {quote.authorContext}
+                      </span>
+                    </p>
+
+                    <p className="text-xs text-slate-700 leading-relaxed bg-sage-50/70 rounded-xl px-3 py-2 border border-sage-200/70">
+                      <strong className="text-sage-700">
+                        Mindful Takeaway:
+                      </strong>{" "}
+                      {quote.mindfulReflection}
+                    </p>
+
+                    <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-sage-100">
+                      <div className="flex items-center gap-1.5">
+                        <button
+                          onClick={() =>
+                            speakWithActiveAccent(getEnglishText(quote))
+                          }
+                          className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-ivory-100 border border-sage-200 text-xs font-medium text-slate-700 hover:bg-sage-50"
+                        >
+                          <Volume2 className="w-3.5 h-3.5 text-sage-600" />
+                          Listen (EN)
+                        </button>
+                        <button
+                          onClick={() =>
+                            startExaminerSession(
+                              `Reflect on ${quote.author}'s quote: "${getEnglishText(
+                                quote
+                              )}"`,
+                              "Part 3"
+                            )
+                          }
+                          className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-sage-50 border border-sage-200 text-xs font-medium text-sage-700 hover:bg-sage-100"
+                        >
+                          <GraduationCap className="w-3.5 h-3.5" />
+                          Practice
+                        </button>
+                      </div>
+
+                      <button
+                        onClick={() => onToggleFavorite(quote.id)}
+                        className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-medium border transition ${
+                          isSaved
+                            ? "bg-amber-50 border-amber-300 text-amber-800"
+                            : "bg-white border-sage-200 text-slate-600 hover:bg-sage-50"
+                        }`}
+                      >
+                        <Bookmark
+                          className={`w-3.5 h-3.5 ${
+                            isSaved ? "fill-amber-500 text-amber-600" : ""
+                          }`}
+                        />
+                        {isSaved ? "Saved" : "Save"}
+                      </button>
+                    </div>
+                  </article>
+                );
+              })}
+            </div>
+          )}
+        </section>
+      </div>
+    </div>
+  );
+}
