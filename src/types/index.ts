@@ -195,7 +195,9 @@ export interface CustomFlashcard {
   id: string;
   deckId: string;
   front: string;
+  ipa?: string;
   back: string;
+  wordFormation?: string;
   exampleOrNote?: string;
   registerOrCategory: string;
   mastered: boolean;

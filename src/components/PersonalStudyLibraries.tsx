@@ -1,14 +1,17 @@
 "use client";
 
-import React, { useMemo, useState } from "react";
+import React, { useMemo, useRef, useState } from "react";
 import { motion } from "framer-motion";
 import {
+  ArrowDown,
+  ArrowUp,
   BookPlus,
   CheckCircle2,
   ChevronLeft,
   ChevronRight,
   Edit3,
   FolderOpen,
+  Layers,
   Plus,
   RotateCw,
   Search,
@@ -51,6 +54,16 @@ const REGISTER_OPTIONS = [
   "Everyday Vocabulary",
 ];
 
+interface BatchDraftCard {
+  tempId: string;
+  front: string;
+  ipa?: string;
+  back: string;
+  wordFormation?: string;
+  exampleOrNote?: string;
+  registerOrCategory: string;
+}
+
 export default function PersonalStudyLibraries({
   decks,
   cards,
@@ -91,9 +104,22 @@ export default function PersonalStudyLibraries({
     decks[0]?.id ?? "deck-starter-1"
   );
   const [cardFront, setCardFront] = useState("");
+  const [cardIpa, setCardIpa] = useState("");
   const [cardBack, setCardBack] = useState("");
+  const [cardWordFormation, setCardWordFormation] = useState("");
   const [cardNote, setCardNote] = useState("");
   const [cardRegister, setCardRegister] = useState("Neutral-Polite");
+  const vocabInputRef = useRef<HTMLInputElement>(null);
+
+  // Sequential Batch Queue state
+  const [batchQueue, setBatchQueue] = useState<BatchDraftCard[]>([]);
+  const [batchDeckMode, setBatchDeckMode] = useState<"existing" | "new">(
+    decks.length > 0 ? "existing" : "new"
+  );
+  const [batchNewDeckName, setBatchNewDeckName] = useState("");
+  const [batchConfirmation, setBatchConfirmation] = useState<string | null>(
+    null
+  );
 
   const activeAccent =
     ACCENT_PRESETS.find((a) => a.id === accentId) ?? ACCENT_PRESETS[0];
@@ -118,7 +144,9 @@ export default function PersonalStudyLibraries({
       const searchOk =
         !q ||
         c.front.toLowerCase().includes(q) ||
+        (c.ipa ?? "").toLowerCase().includes(q) ||
         c.back.toLowerCase().includes(q) ||
+        (c.wordFormation ?? "").toLowerCase().includes(q) ||
         (c.exampleOrNote ?? "").toLowerCase().includes(q) ||
         c.registerOrCategory.toLowerCase().includes(q);
       return deckOk && statusOk && searchOk;
@@ -156,7 +184,9 @@ export default function PersonalStudyLibraries({
         : (decks[0]?.id ?? "deck-starter-1")
     );
     setCardFront("");
+    setCardIpa("");
     setCardBack("");
+    setCardWordFormation("");
     setCardNote("");
     setCardRegister("Neutral-Polite");
     setShowCardForm(true);
@@ -166,7 +196,9 @@ export default function PersonalStudyLibraries({
     setEditingCardId(card.id);
     setCardDeckId(card.deckId);
     setCardFront(card.front);
+    setCardIpa(card.ipa ?? "");
     setCardBack(card.back);
+    setCardWordFormation(card.wordFormation ?? "");
     setCardNote(card.exampleOrNote ?? "");
     setCardRegister(card.registerOrCategory);
     setShowCardForm(true);
@@ -181,7 +213,9 @@ export default function PersonalStudyLibraries({
       onUpdateCard(editingCardId, {
         deckId: targetDeckId,
         front: cardFront.trim(),
+        ipa: cardIpa.trim() || undefined,
         back: cardBack.trim(),
+        wordFormation: cardWordFormation.trim() || undefined,
         exampleOrNote: cardNote.trim() || undefined,
         registerOrCategory: cardRegister,
       });
@@ -189,7 +223,9 @@ export default function PersonalStudyLibraries({
       onAddCard({
         deckId: targetDeckId,
         front: cardFront.trim(),
+        ipa: cardIpa.trim() || undefined,
         back: cardBack.trim(),
+        wordFormation: cardWordFormation.trim() || undefined,
         exampleOrNote: cardNote.trim() || undefined,
         registerOrCategory: cardRegister,
       });
@@ -198,8 +234,120 @@ export default function PersonalStudyLibraries({
     setShowCardForm(false);
     setEditingCardId(null);
     setCardFront("");
+    setCardIpa("");
     setCardBack("");
+    setCardWordFormation("");
     setCardNote("");
+  };
+
+  const handleAddToBatch = () => {
+    if (!cardFront.trim() || !cardBack.trim()) return;
+    const draft: BatchDraftCard = {
+      tempId: `draft-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+      front: cardFront.trim(),
+      ipa: cardIpa.trim() || undefined,
+      back: cardBack.trim(),
+      wordFormation: cardWordFormation.trim() || undefined,
+      exampleOrNote: cardNote.trim() || undefined,
+      registerOrCategory: cardRegister,
+    };
+    setBatchQueue((prev) => [...prev, draft]);
+    setBatchConfirmation(null);
+    setCardFront("");
+    setCardIpa("");
+    setCardBack("");
+    setCardWordFormation("");
+    setCardNote("");
+    setTimeout(() => vocabInputRef.current?.focus(), 0);
+  };
+
+  const handleMoveDraft = (index: number, delta: -1 | 1) => {
+    const nextIdx = index + delta;
+    if (nextIdx < 0 || nextIdx >= batchQueue.length) return;
+    setBatchQueue((prev) => {
+      const copy = [...prev];
+      const [item] = copy.splice(index, 1);
+      copy.splice(nextIdx, 0, item);
+      return copy;
+    });
+  };
+
+  const handleEditDraft = (draft: BatchDraftCard) => {
+    setCardFront(draft.front);
+    setCardIpa(draft.ipa ?? "");
+    setCardBack(draft.back);
+    setCardWordFormation(draft.wordFormation ?? "");
+    setCardNote(draft.exampleOrNote ?? "");
+    setCardRegister(draft.registerOrCategory);
+    setBatchQueue((prev) => prev.filter((d) => d.tempId !== draft.tempId));
+    setTimeout(() => vocabInputRef.current?.focus(), 0);
+  };
+
+  const handleRemoveDraft = (tempId: string) => {
+    setBatchQueue((prev) => prev.filter((d) => d.tempId !== tempId));
+  };
+
+  const hasCurrentValidDraft = Boolean(cardFront.trim() && cardBack.trim());
+  const totalBatchSaveCount = batchQueue.length + (hasCurrentValidDraft ? 1 : 0);
+
+  const handleBatchSaveAll = () => {
+    const cardsToSave: BatchDraftCard[] = [...batchQueue];
+    if (hasCurrentValidDraft) {
+      cardsToSave.push({
+        tempId: `draft-current-${Date.now()}`,
+        front: cardFront.trim(),
+        ipa: cardIpa.trim() || undefined,
+        back: cardBack.trim(),
+        wordFormation: cardWordFormation.trim() || undefined,
+        exampleOrNote: cardNote.trim() || undefined,
+        registerOrCategory: cardRegister,
+      });
+    }
+    if (cardsToSave.length === 0) return;
+
+    let targetDeckId = cardDeckId || decks[0]?.id || "";
+    let targetDeckName =
+      decks.find((d) => d.id === targetDeckId)?.name ?? "Study Library";
+
+    if (batchDeckMode === "new" || !targetDeckId) {
+      const created = onAddDeck({
+        name: batchNewDeckName.trim() || "New Study Library",
+        description: `Created with ${cardsToSave.length} batch flashcards.`,
+        tag: "Personal",
+      });
+      targetDeckId = created.id;
+      targetDeckName = created.name;
+      setCardDeckId(created.id);
+      setBatchDeckMode("existing");
+      setBatchNewDeckName("");
+    }
+
+    onImportCards(
+      cardsToSave.map((c) => ({
+        deckId: targetDeckId,
+        front: c.front,
+        ipa: c.ipa,
+        back: c.back,
+        wordFormation: c.wordFormation,
+        exampleOrNote: c.exampleOrNote,
+        registerOrCategory: c.registerOrCategory,
+      }))
+    );
+
+    setSelectedDeckId(targetDeckId);
+    setCardIndex(0);
+    setIsFlipped(false);
+    setBatchQueue([]);
+    setCardFront("");
+    setCardIpa("");
+    setCardBack("");
+    setCardWordFormation("");
+    setCardNote("");
+    setBatchConfirmation(
+      `Saved ${cardsToSave.length} ${
+        cardsToSave.length === 1 ? "flashcard" : "flashcards"
+      } into "${targetDeckName}"!`
+    );
   };
 
   const handleSaveRenameDeck = (deckId: string) => {
@@ -438,16 +586,25 @@ export default function PersonalStudyLibraries({
         )}
       </div>
 
-      {/* Add / Edit Flashcard Form */}
+      {/* Add / Edit Flashcard Form + Sequential Batch Queue */}
       {showCardForm && (
         <form
           onSubmit={handleSaveCard}
           className="bg-white rounded-2xl border border-sage-300 shadow-calm p-5 space-y-4"
         >
-          <div className="flex items-center justify-between border-b border-sage-100 pb-2.5">
-            <h4 className="text-sm font-bold text-slate-900">
-              {editingCardId ? "Edit Custom Flashcard" : "Create Custom Flashcard"}
-            </h4>
+          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-sage-100 pb-2.5">
+            <div className="flex items-center gap-2">
+              <h4 className="text-sm font-bold text-slate-900">
+                {editingCardId
+                  ? "Edit Custom Flashcard"
+                  : "Create Custom Flashcards (Batch Mode)"}
+              </h4>
+              {!editingCardId && (
+                <span className="text-[11px] font-semibold px-2.5 py-0.5 rounded-full bg-sage-100 text-sage-800 border border-sage-200">
+                  Queued Cards: {batchQueue.length}
+                </span>
+              )}
+            </div>
             <button
               type="button"
               onClick={() => {
@@ -460,22 +617,61 @@ export default function PersonalStudyLibraries({
             </button>
           </div>
 
+          {batchConfirmation && (
+            <div className="rounded-xl bg-sage-50 border border-sage-300 px-3.5 py-2.5 text-xs font-semibold text-sage-800 flex items-center gap-2">
+              <CheckCircle2 className="w-4 h-4 text-sage-600 shrink-0" />
+              <span>{batchConfirmation}</span>
+            </div>
+          )}
+
           <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
             <div>
               <label className="block text-xs font-semibold text-slate-700 mb-1">
                 Study Library *
               </label>
-              <select
-                value={cardDeckId}
-                onChange={(e) => setCardDeckId(e.target.value)}
-                className="w-full rounded-xl border border-sage-200 bg-ivory-100 px-3 py-2 text-xs text-slate-800"
-              >
-                {decks.map((d) => (
-                  <option key={d.id} value={d.id}>
-                    {d.name}
-                  </option>
-                ))}
-              </select>
+              {!editingCardId && batchDeckMode === "new" ? (
+                <div className="flex gap-1.5">
+                  <input
+                    type="text"
+                    value={batchNewDeckName}
+                    onChange={(e) => setBatchNewDeckName(e.target.value)}
+                    placeholder="New Study Library name..."
+                    className="flex-1 rounded-xl border border-sage-300 bg-ivory-100 px-3 py-2 text-xs text-slate-800"
+                  />
+                  {decks.length > 0 && (
+                    <button
+                      type="button"
+                      onClick={() => setBatchDeckMode("existing")}
+                      className="px-2.5 py-2 rounded-xl bg-white border border-sage-200 text-[11px] font-medium text-slate-600 hover:bg-sage-50"
+                    >
+                      Existing
+                    </button>
+                  )}
+                </div>
+              ) : (
+                <div className="flex gap-1.5">
+                  <select
+                    value={cardDeckId}
+                    onChange={(e) => setCardDeckId(e.target.value)}
+                    className="flex-1 rounded-xl border border-sage-200 bg-ivory-100 px-3 py-2 text-xs text-slate-800"
+                  >
+                    {decks.map((d) => (
+                      <option key={d.id} value={d.id}>
+                        {d.name}
+                      </option>
+                    ))}
+                  </select>
+                  {!editingCardId && (
+                    <button
+                      type="button"
+                      onClick={() => setBatchDeckMode("new")}
+                      className="px-2.5 py-2 rounded-xl bg-sage-50 border border-sage-200 text-[11px] font-semibold text-sage-700 hover:bg-sage-100 shrink-0"
+                    >
+                      + New
+                    </button>
+                  )}
+                </div>
+              )}
             </div>
 
             <div>
@@ -495,49 +691,171 @@ export default function PersonalStudyLibraries({
               </select>
             </div>
 
-            <div>
+            <div className="md:col-span-2">
               <label className="block text-xs font-semibold text-slate-700 mb-1">
-                Front (English Phrase / Prompt) *
+                Vocab *
               </label>
               <input
+                ref={vocabInputRef}
                 type="text"
-                required
+                required={batchQueue.length === 0}
                 value={cardFront}
                 onChange={(e) => setCardFront(e.target.value)}
-                placeholder="e.g., I'd love to, though my plate is full."
-                className="w-full rounded-xl border border-sage-200 bg-ivory-100 px-3 py-2 text-sm text-slate-800"
-              />
-            </div>
-
-            <div>
-              <label className="block text-xs font-semibold text-slate-700 mb-1">
-                Back (Meaning / Explanation) *
-              </label>
-              <input
-                type="text"
-                required
-                value={cardBack}
-                onChange={(e) => setCardBack(e.target.value)}
-                placeholder="e.g., Warm way to decline an invitation without sounding cold."
+                placeholder="e.g., persistence or I'd love to, though my plate is full."
                 className="w-full rounded-xl border border-sage-200 bg-ivory-100 px-3 py-2 text-sm text-slate-800"
               />
             </div>
 
             <div className="md:col-span-2">
               <label className="block text-xs font-semibold text-slate-700 mb-1">
-                Example Sentence or Cultural Note (Optional)
+                IPA (Optional)
+              </label>
+              <input
+                type="text"
+                value={cardIpa}
+                onChange={(e) => setCardIpa(e.target.value)}
+                placeholder="e.g., /ˌpəˈsɪs.təns/"
+                className="w-full rounded-xl border border-sage-200 bg-ivory-100 px-3 py-2 text-sm text-slate-800 font-mono"
+              />
+            </div>
+
+            <div className="md:col-span-2">
+              <label className="block text-xs font-semibold text-slate-700 mb-1">
+                Meaning *
+              </label>
+              <input
+                type="text"
+                required={batchQueue.length === 0}
+                value={cardBack}
+                onChange={(e) => setCardBack(e.target.value)}
+                placeholder="e.g., Firm or obstinate continuance in a course of action."
+                className="w-full rounded-xl border border-sage-200 bg-ivory-100 px-3 py-2 text-sm text-slate-800"
+              />
+            </div>
+
+            <div className="md:col-span-2">
+              <label className="block text-xs font-semibold text-slate-700 mb-1">
+                Word Formation (Optional)
+              </label>
+              <input
+                type="text"
+                value={cardWordFormation}
+                onChange={(e) => setCardWordFormation(e.target.value)}
+                placeholder="e.g., persist (v) - persistent (adj) - persistently (adv) - persistence (n)"
+                className="w-full rounded-xl border border-sage-200 bg-ivory-100 px-3 py-2 text-xs sm:text-sm text-slate-800"
+              />
+            </div>
+
+            <div className="md:col-span-2">
+              <label className="block text-xs font-semibold text-slate-700 mb-1">
+                Example (Optional)
               </label>
               <input
                 type="text"
                 value={cardNote}
                 onChange={(e) => setCardNote(e.target.value)}
-                placeholder="e.g., Pair with 'How about next week?' to keep goodwill."
+                placeholder="e.g., Her persistence in practicing daily paid off."
                 className="w-full rounded-xl border border-sage-200 bg-ivory-100 px-3 py-2 text-xs text-slate-800"
               />
             </div>
           </div>
 
-          <div className="flex justify-end gap-2">
+          {/* Pending / Staged Cards Queue */}
+          {!editingCardId && batchQueue.length > 0 && (
+            <div className="rounded-xl bg-ivory-100 border border-sage-200 p-3.5 space-y-2.5">
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-xs font-bold text-slate-800 flex items-center gap-1.5">
+                  <Layers className="w-3.5 h-3.5 text-sage-600" />
+                  Pending / Staged Cards ({batchQueue.length})
+                </span>
+                <button
+                  type="button"
+                  onClick={() => setBatchQueue([])}
+                  className="text-[11px] font-medium text-amber-800 hover:underline"
+                >
+                  Clear Queue
+                </button>
+              </div>
+
+              <div className="space-y-2 max-h-52 overflow-y-auto pr-1">
+                {batchQueue.map((draft, idx) => (
+                  <div
+                    key={draft.tempId}
+                    className="bg-white rounded-xl border border-sage-200 p-2.5 flex items-start justify-between gap-2 text-xs"
+                  >
+                    <div className="min-w-0 space-y-0.5">
+                      <div className="flex flex-wrap items-baseline gap-1.5">
+                        <span className="font-bold text-slate-400">
+                          #{idx + 1}
+                        </span>
+                        <span className="font-bold text-slate-900">
+                          {draft.front}
+                        </span>
+                        {draft.ipa && (
+                          <span className="font-mono text-[11px] text-sage-700">
+                            {draft.ipa}
+                          </span>
+                        )}
+                        <span className="text-[10px] px-1.5 py-0.5 rounded-full bg-sage-50 border border-sage-200 text-sage-700">
+                          {draft.registerOrCategory}
+                        </span>
+                      </div>
+                      <p className="text-slate-700">{draft.back}</p>
+                      {draft.wordFormation && (
+                        <p className="text-[11px] text-sage-800">
+                          <strong>Word Formation:</strong> {draft.wordFormation}
+                        </p>
+                      )}
+                      {draft.exampleOrNote && (
+                        <p className="text-[11px] text-slate-500 italic">
+                          Example: {draft.exampleOrNote}
+                        </p>
+                      )}
+                    </div>
+
+                    <div className="flex items-center gap-1 shrink-0">
+                      <button
+                        type="button"
+                        disabled={idx === 0}
+                        onClick={() => handleMoveDraft(idx, -1)}
+                        className="p-1 rounded bg-ivory-100 border border-sage-200 text-slate-600 disabled:opacity-30"
+                        title="Move up"
+                      >
+                        <ArrowUp className="w-3 h-3" />
+                      </button>
+                      <button
+                        type="button"
+                        disabled={idx === batchQueue.length - 1}
+                        onClick={() => handleMoveDraft(idx, 1)}
+                        className="p-1 rounded bg-ivory-100 border border-sage-200 text-slate-600 disabled:opacity-30"
+                        title="Move down"
+                      >
+                        <ArrowDown className="w-3 h-3" />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => handleEditDraft(draft)}
+                        className="p-1 rounded bg-ivory-100 border border-sage-200 text-slate-600 hover:text-sage-700"
+                        title="Edit draft"
+                      >
+                        <Edit3 className="w-3 h-3" />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => handleRemoveDraft(draft.tempId)}
+                        className="p-1 rounded bg-amber-50 border border-amber-200 text-amber-700 hover:bg-amber-100"
+                        title="Remove from queue"
+                      >
+                        <Trash2 className="w-3 h-3" />
+                      </button>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+
+          <div className="flex flex-wrap items-center justify-end gap-2 pt-1">
             <button
               type="button"
               onClick={() => setShowCardForm(false)}
@@ -545,12 +863,36 @@ export default function PersonalStudyLibraries({
             >
               Cancel
             </button>
-            <button
-              type="submit"
-              className="px-4 py-2 rounded-xl bg-sage-600 text-white text-xs font-semibold hover:bg-sage-700"
-            >
-              {editingCardId ? "Save Changes" : "Save Flashcard"}
-            </button>
+
+            {editingCardId ? (
+              <button
+                type="submit"
+                className="px-4 py-2 rounded-xl bg-sage-600 text-white text-xs font-semibold hover:bg-sage-700"
+              >
+                Save Changes
+              </button>
+            ) : (
+              <>
+                <button
+                  type="button"
+                  disabled={!hasCurrentValidDraft}
+                  onClick={handleAddToBatch}
+                  className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-amber-50 border border-amber-300 text-amber-900 text-xs font-semibold hover:bg-amber-100 disabled:opacity-40 transition"
+                >
+                  <Plus className="w-3.5 h-3.5" />
+                  Add to Batch &amp; Next
+                </button>
+                <button
+                  type="button"
+                  disabled={totalBatchSaveCount === 0}
+                  onClick={handleBatchSaveAll}
+                  className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-sage-600 text-white text-xs font-semibold hover:bg-sage-700 disabled:opacity-40 transition"
+                >
+                  <CheckCircle2 className="w-3.5 h-3.5" />
+                  Save All to Library ({totalBatchSaveCount})
+                </button>
+              </>
+            )}
           </div>
         </form>
       )}
@@ -640,6 +982,11 @@ export default function PersonalStudyLibraries({
                     <p className="text-xl sm:text-2xl font-bold text-slate-900 leading-snug">
                       “{activeCard.front}”
                     </p>
+                    {activeCard.ipa && (
+                      <p className="text-xs sm:text-sm font-mono text-sage-700">
+                        {activeCard.ipa}
+                      </p>
+                    )}
                   </div>
 
                   <div className="flex items-center justify-between pt-3 border-t border-sage-100">
@@ -671,13 +1018,19 @@ export default function PersonalStudyLibraries({
                     </span>
                   </div>
 
-                  <div className="my-auto space-y-3 py-3">
+                  <div className="my-auto space-y-2.5 py-3">
                     <p className="text-base sm:text-lg font-semibold text-slate-900 leading-relaxed">
                       {activeCard.back}
                     </p>
+                    {activeCard.wordFormation && (
+                      <p className="text-xs text-sage-800 bg-white/90 rounded-xl p-2.5 border border-sage-200">
+                        <strong>Word Formation:</strong>{" "}
+                        {activeCard.wordFormation}
+                      </p>
+                    )}
                     {activeCard.exampleOrNote && (
-                      <p className="text-xs text-slate-700 bg-white/80 rounded-xl p-3 border border-sage-200">
-                        <strong>Note / Example:</strong>{" "}
+                      <p className="text-xs text-slate-700 bg-white/80 rounded-xl p-2.5 border border-sage-200">
+                        <strong>Example:</strong>{" "}
                         {activeCard.exampleOrNote}
                       </p>
                     )}
@@ -774,10 +1127,27 @@ export default function PersonalStudyLibraries({
                   </span>
                 </div>
 
-                <p className="text-sm font-semibold text-slate-900">
-                  “{c.front}”
-                </p>
+                <div className="flex flex-wrap items-baseline gap-2">
+                  <p className="text-sm font-semibold text-slate-900">
+                    “{c.front}”
+                  </p>
+                  {c.ipa && (
+                    <span className="text-xs font-mono text-sage-700">
+                      {c.ipa}
+                    </span>
+                  )}
+                </div>
                 <p className="text-xs text-slate-600">{c.back}</p>
+                {c.wordFormation && (
+                  <p className="text-[11px] text-sage-800">
+                    <strong>Word Formation:</strong> {c.wordFormation}
+                  </p>
+                )}
+                {c.exampleOrNote && (
+                  <p className="text-[11px] text-slate-500 italic">
+                    Example: {c.exampleOrNote}
+                  </p>
+                )}
 
                 <div className="flex items-center justify-end gap-1.5 pt-1">
                   <button
