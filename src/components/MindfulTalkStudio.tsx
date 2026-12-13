@@ -17,6 +17,7 @@ import {
   Gauge,
   BookOpenCheck,
   HeartHandshake,
+  History,
   Timer,
 } from "lucide-react";
 import {
@@ -51,6 +52,15 @@ interface MindfulTalkStudioProps {
   onSpeechRateChange: (rate: 0.85 | 1.0) => void;
   onPoliteExpressionPracticed: () => void;
   onReflectInConfidenceCoach?: (text: string) => void;
+  onOpenHistory?: () => void;
+  onLogMindfulTurn?: (entry: {
+    scenarioId: ScenarioId;
+    scenarioTitle: string;
+    userText: string;
+    assistantText: string;
+    toneLabel: string;
+    toneScore: number;
+  }) => void;
 }
 
 function HighlightedSentence({
@@ -103,6 +113,8 @@ export default function MindfulTalkStudio({
   onSpeechRateChange,
   onPoliteExpressionPracticed,
   onReflectInConfidenceCoach,
+  onOpenHistory,
+  onLogMindfulTurn,
 }: MindfulTalkStudioProps) {
   const scenario =
     SCENARIOS.find((s) => s.id === scenarioId) ?? SCENARIOS[0];
@@ -342,6 +354,15 @@ export default function MindfulTalkStudio({
         prev.map((m) => (m.id === userMsg.id ? { ...m, analysis } : m)).concat(assistantMsg)
       );
 
+      onLogMindfulTurn?.({
+        scenarioId,
+        scenarioTitle: scenario.title,
+        userText: textToSend,
+        assistantText: aiReplyText,
+        toneLabel: analysis?.toneLabel ?? "Neutral / Direct",
+        toneScore: analysis?.toneScore ?? 70,
+      });
+
       if (autoSpeak && !isRecording) {
         speakWithActiveAccent(aiReplyText);
       }
@@ -384,6 +405,15 @@ export default function MindfulTalkStudio({
             </p>
           </div>
           <div className="flex flex-wrap items-center gap-2">
+            {onOpenHistory && (
+              <button
+                onClick={onOpenHistory}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-medium bg-white text-slate-700 border border-sage-200 hover:bg-sage-50 transition"
+              >
+                <History className="w-3.5 h-3.5 text-sage-600" />
+                History
+              </button>
+            )}
             {/* Active Accent Badge */}
             <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-semibold bg-sage-100 text-sage-800 border border-sage-200">
               <Globe className="w-3.5 h-3.5 text-sage-600" />

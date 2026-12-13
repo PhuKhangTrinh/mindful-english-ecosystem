@@ -202,11 +202,44 @@ export interface CustomFlashcard {
   createdAt: string;
 }
 
+export type HistoryEntryType =
+  | "ielts-speaking"
+  | "mindful-talk"
+  | "flashcards-vocab";
+
+export interface StudyHistoryEntry {
+  id: string;
+  timestamp: string;
+  type: HistoryEntryType;
+  title: string;
+  topic: string;
+  // IELTS Speaking fields
+  examPart?: IeltsPart;
+  topicSetId?: string;
+  ieltsTranscript?: { role: "examiner" | "user"; text: string; part?: IeltsPart }[];
+  ieltsEvaluation?: IeltsEvaluation;
+  // MindfulTalk AI fields
+  scenarioId?: ScenarioId;
+  mindfulTranscript?: { role: "user" | "assistant"; text: string; toneLabel?: string; toneScore?: number }[];
+  // Flashcards & Vocab fields
+  deckName?: string;
+  cardsReviewed?: number;
+  masteredCount?: number;
+  savedItemTerm?: string;
+}
+
+export interface StudyStreakData {
+  completedDates: string[]; // YYYY-MM-DD
+  longestStreak: number;
+}
+
 export interface MindfulEcosystemState {
   masteredFlashcardIds: string[];
   favoriteQuoteIds?: string[];
   customDecks?: StudyDeck[];
   customFlashcards?: CustomFlashcard[];
+  studyStreak?: StudyStreakData;
+  studyHistory?: StudyHistoryEntry[];
   confidenceLogs: ConfidenceLogEntry[];
   totalPoliteExpressionsUsed: number;
   pauseSessionsCompleted: number;

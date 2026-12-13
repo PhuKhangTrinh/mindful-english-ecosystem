@@ -27,6 +27,11 @@ export const DEFAULT_ECOSYSTEM_STATE: MindfulEcosystemState = {
       createdAt: "2026-12-12T00:00:00.000Z",
     },
   ],
+  studyStreak: {
+    completedDates: [],
+    longestStreak: 0,
+  },
+  studyHistory: [],
   confidenceLogs: DEFAULT_CONFIDENCE_LOGS,
   totalPoliteExpressionsUsed: 12,
   pauseSessionsCompleted: 4,
@@ -54,6 +59,13 @@ export function loadEcosystemState(): MindfulEcosystemState {
       customFlashcards: Array.isArray(parsed.customFlashcards)
         ? parsed.customFlashcards
         : DEFAULT_ECOSYSTEM_STATE.customFlashcards,
+      studyStreak:
+        parsed.studyStreak && Array.isArray(parsed.studyStreak.completedDates)
+          ? parsed.studyStreak
+          : DEFAULT_ECOSYSTEM_STATE.studyStreak,
+      studyHistory: Array.isArray(parsed.studyHistory)
+        ? parsed.studyHistory
+        : DEFAULT_ECOSYSTEM_STATE.studyHistory,
       confidenceLogs: Array.isArray(parsed.confidenceLogs)
         ? parsed.confidenceLogs
         : DEFAULT_ECOSYSTEM_STATE.confidenceLogs,
@@ -119,6 +131,14 @@ export function parseImportedState(jsonText: string): MindfulEcosystemState | nu
       customFlashcards: Array.isArray(candidate.customFlashcards)
         ? candidate.customFlashcards
         : DEFAULT_ECOSYSTEM_STATE.customFlashcards,
+      studyStreak:
+        candidate.studyStreak &&
+        Array.isArray(candidate.studyStreak.completedDates)
+          ? candidate.studyStreak
+          : DEFAULT_ECOSYSTEM_STATE.studyStreak,
+      studyHistory: Array.isArray(candidate.studyHistory)
+        ? candidate.studyHistory
+        : [],
       confidenceLogs: candidate.confidenceLogs,
       totalPoliteExpressionsUsed: Number(candidate.totalPoliteExpressionsUsed) || 0,
       pauseSessionsCompleted: Number(candidate.pauseSessionsCompleted) || 0,

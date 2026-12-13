@@ -1,15 +1,30 @@
 "use client";
 
 import React, { useState } from "react";
-import { TrendingUp, HeartHandshake, Sparkles, Plus } from "lucide-react";
-import { ConfidenceLogEntry } from "@/types";
+import {
+  TrendingUp,
+  HeartHandshake,
+  Sparkles,
+  Plus,
+  Flame,
+  Check,
+  Trophy,
+} from "lucide-react";
+import PracticeHistoryArchive from "@/components/PracticeHistoryArchive";
+import { ComputedStreakSummary } from "@/lib/streak";
+import { ConfidenceLogEntry, StudyHistoryEntry } from "@/types";
 
 interface ConfidenceTrackerProps {
   logs: ConfidenceLogEntry[];
   totalPoliteExpressions: number;
   masteredFlashcardsCount: number;
   pauseSessionsCompleted: number;
+  streakSummary: ComputedStreakSummary;
+  studyHistory: StudyHistoryEntry[];
   onAddLog: (entry: Omit<ConfidenceLogEntry, "id" | "date" | "label">) => void;
+  onDeleteHistoryEntry: (id: string) => void;
+  onClearAllHistory: () => void;
+  onRepracticeHistory: (entry: StudyHistoryEntry) => void;
 }
 
 export default function ConfidenceTracker({
@@ -17,7 +32,12 @@ export default function ConfidenceTracker({
   totalPoliteExpressions,
   masteredFlashcardsCount,
   pauseSessionsCompleted,
+  streakSummary,
+  studyHistory,
   onAddLog,
+  onDeleteHistoryEntry,
+  onClearAllHistory,
+  onRepracticeHistory,
 }: ConfidenceTrackerProps) {
   const [preConfidence, setPreConfidence] = useState(4);
   const [postConfidence, setPostConfidence] = useState(7);
@@ -58,6 +78,83 @@ export default function ConfidenceTracker({
           Notice how your speaking confidence grows before and after mindful practice.
         </p>
       </div>
+
+      {/* Daily Study Streak Card + 7-Day Mini Calendar */}
+      <section className="bg-gradient-to-br from-amber-50/70 via-white to-sage-50/70 rounded-2xl border border-sage-200 shadow-calm p-5 sm:p-6">
+        <div className="flex flex-wrap items-center justify-between gap-4">
+          <div className="flex items-center gap-3.5">
+            <div
+              className={`w-12 h-12 rounded-2xl flex items-center justify-center shrink-0 ${
+                streakSummary.todayCompleted
+                  ? "bg-amber-500 text-white shadow-soft"
+                  : "bg-white border border-sage-200 text-slate-400"
+              }`}
+            >
+              <Flame className="w-6 h-6" />
+            </div>
+            <div>
+              <div className="flex flex-wrap items-center gap-2">
+                <h3 className="text-base sm:text-lg font-bold text-slate-900">
+                  Daily Study Streak: {streakSummary.currentStreak}{" "}
+                  {streakSummary.currentStreak === 1 ? "day" : "days"}
+                </h3>
+                <span
+                  className={`text-[11px] font-semibold px-2.5 py-0.5 rounded-full ${
+                    streakSummary.todayCompleted
+                      ? "bg-sage-600 text-white"
+                      : "bg-amber-100 text-amber-800 border border-amber-200"
+                  }`}
+                >
+                  {streakSummary.todayCompleted
+                    ? "Today's Goal Completed"
+                    : "Today's Session Pending"}
+                </span>
+              </div>
+              <p className="text-xs text-slate-600 mt-0.5 flex items-center gap-2">
+                <span className="inline-flex items-center gap-1 font-medium text-amber-800">
+                  <Trophy className="w-3.5 h-3.5" />
+                  Longest Streak: {streakSummary.longestStreak} days
+                </span>
+                {!streakSummary.todayCompleted && (
+                  <span>
+                    • Complete any speaking turn, flashcard review, or vocab save to mark today.
+                  </span>
+                )}
+              </p>
+            </div>
+          </div>
+
+          {/* 7-Day Mon -> Sun Mini Calendar */}
+          <div className="flex items-center gap-2">
+            {streakSummary.weekDays.map((day) => (
+              <div
+                key={day.date}
+                className="flex flex-col items-center gap-1"
+                title={day.date}
+              >
+                <div
+                  className={`w-8 h-8 rounded-xl flex items-center justify-center border text-xs font-bold transition ${
+                    day.completed
+                      ? "bg-sage-600 border-sage-600 text-white"
+                      : day.isToday
+                        ? "bg-amber-50 border-amber-400 text-amber-800"
+                        : "bg-white border-sage-200 text-slate-400"
+                  }`}
+                >
+                  {day.completed ? <Check className="w-4 h-4" /> : day.label[0]}
+                </div>
+                <span
+                  className={`text-[10px] font-medium ${
+                    day.isToday ? "text-amber-800 font-bold" : "text-slate-500"
+                  }`}
+                >
+                  {day.label}
+                </span>
+              </div>
+            ))}
+          </div>
+        </div>
+      </section>
 
       {/* KPI Summary Cards */}
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
@@ -261,6 +358,15 @@ export default function ConfidenceTracker({
           </div>
         </section>
       </div>
+
+      {/* Persistent Practice & Study History Archive */}
+      <PracticeHistoryArchive
+        history={studyHistory}
+        currentStreak={streakSummary.currentStreak}
+        onDeleteEntry={onDeleteHistoryEntry}
+        onClearAll={onClearAllHistory}
+        onRepractice={onRepracticeHistory}
+      />
     </div>
   );
 }

@@ -9,6 +9,7 @@ import {
   BookOpen,
   Globe,
   GraduationCap,
+  History,
   Mic,
   MicOff,
   Quote,
@@ -36,6 +37,7 @@ import {
   QuoteCategory,
   QuoteLanguage,
   StudyDeck,
+  StudyHistoryEntry,
 } from "@/types";
 
 interface InspirationalQuotesProps {
@@ -51,6 +53,11 @@ interface InspirationalQuotesProps {
   ) => void;
   onAddDeck?: (deck: Omit<StudyDeck, "id" | "createdAt">) => StudyDeck;
   onOpenVocabLibrary?: () => void;
+  onOpenHistory?: () => void;
+  onMarkStudyActivity?: () => void;
+  onLogIeltsSession?: (
+    entry: Omit<StudyHistoryEntry, "id" | "timestamp">
+  ) => void;
 }
 
 const CATEGORIES: ("All" | QuoteCategory)[] = [
@@ -113,6 +120,9 @@ export default function InspirationalQuotes({
   onSaveToFlashcards,
   onAddDeck,
   onOpenVocabLibrary,
+  onOpenHistory,
+  onMarkStudyActivity,
+  onLogIeltsSession,
 }: InspirationalQuotesProps) {
   // Right column: Quotes Hub state
   const [categoryFilter, setCategoryFilter] = useState<"All" | QuoteCategory>(
@@ -280,6 +290,7 @@ export default function InspirationalQuotes({
     setExaminerMessages(nextMessages);
     setAnswerInput("");
     setIsLoadingQuestion(true);
+    onMarkStudyActivity?.();
 
     try {
       const res = await fetch("/api/ielts-coach", {
@@ -339,6 +350,20 @@ export default function InspirationalQuotes({
       const data = await res.json();
       if (data.evaluation) {
         setEvaluation(data.evaluation);
+        onMarkStudyActivity?.();
+        onLogIeltsSession?.({
+          type: "ielts-speaking",
+          title: `IELTS Speaking • ${activeTopic}`,
+          topic: activeTopic,
+          examPart: selectedPart,
+          topicSetId: activeSetId,
+          ieltsTranscript: examinerMessages.map((m) => ({
+            role: m.role,
+            text: m.text,
+            part: m.part,
+          })),
+          ieltsEvaluation: data.evaluation,
+        });
       }
     } finally {
       setIsEvaluating(false);
@@ -440,6 +465,15 @@ export default function InspirationalQuotes({
         </div>
 
         <div className="flex items-center gap-2">
+          {onOpenHistory && (
+            <button
+              onClick={onOpenHistory}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-white border border-sage-200 text-slate-700 hover:bg-sage-50 text-xs font-medium transition"
+            >
+              <History className="w-3.5 h-3.5 text-sage-600" />
+              History
+            </button>
+          )}
           <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-white border border-sage-200 text-slate-700 text-xs font-medium">
             <Globe className="w-3.5 h-3.5 text-sage-600" />
             {activeAccent.badge}

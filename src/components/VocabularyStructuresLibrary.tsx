@@ -5,10 +5,13 @@ import {
   BookmarkPlus,
   BookText,
   Check,
+  ChevronLeft,
+  ChevronRight,
   GraduationCap,
   Search,
   Sparkles,
   Volume2,
+  X,
 } from "lucide-react";
 import { ACCENT_PRESETS } from "@/data/content";
 import { IELTS_SPEAKING_SETS } from "@/data/ielts-speaking-sets";
@@ -31,6 +34,8 @@ interface VocabularyStructuresLibraryProps {
   onPracticeTopicInExaminer: (topicSet: IeltsSpeakingTopicSet) => void;
 }
 
+const TOPICS_PER_PAGE = 4;
+
 export default function VocabularyStructuresLibrary({
   decks,
   accentId = "us-warm",
@@ -44,6 +49,7 @@ export default function VocabularyStructuresLibrary({
     "all" | "vocab" | "structures"
   >("all");
   const [searchQuery, setSearchQuery] = useState("");
+  const [currentPage, setCurrentPage] = useState(1);
   const [targetDeckId, setTargetDeckId] = useState<string>(
     decks[0]?.id ?? ""
   );
@@ -150,6 +156,16 @@ export default function VocabularyStructuresLibrary({
     0
   );
 
+  const totalPages = Math.max(
+    1,
+    Math.ceil(filteredSets.length / TOPICS_PER_PAGE)
+  );
+  const safePage = Math.min(currentPage, totalPages);
+  const paginatedSets = filteredSets.slice(
+    (safePage - 1) * TOPICS_PER_PAGE,
+    safePage * TOPICS_PER_PAGE
+  );
+
   return (
     <div className="space-y-6">
       {/* Header */}
@@ -165,7 +181,7 @@ export default function VocabularyStructuresLibrary({
 
         <div className="flex items-center gap-2">
           <span className="px-3 py-1.5 rounded-full bg-sage-100 text-sage-800 text-xs font-semibold">
-            {totalVocabCount} Vocab • {totalStructureCount} Structures
+            {filteredSets.length} {filteredSets.length === 1 ? "topic" : "topics"} • {totalVocabCount} Vocab • {totalStructureCount} Structures
           </span>
         </div>
       </div>
@@ -183,10 +199,26 @@ export default function VocabularyStructuresLibrary({
               <input
                 type="text"
                 value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
-                placeholder="e.g., breathtaking, Not only, double-edged..."
-                className="w-full rounded-xl border border-sage-200 bg-ivory-100 pl-9 pr-3 py-2 text-xs sm:text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-sage-400"
+                onChange={(e) => {
+                  setSearchQuery(e.target.value);
+                  setCurrentPage(1);
+                }}
+                placeholder="Search topic (e.g. Holiday), term, or structure..."
+                className="w-full rounded-xl border border-sage-200 bg-ivory-100 pl-9 pr-9 py-2 text-xs sm:text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-sage-400"
               />
+              {searchQuery && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setSearchQuery("");
+                    setCurrentPage(1);
+                  }}
+                  className="absolute right-2.5 top-1/2 -translate-y-1/2 p-1 rounded-md text-slate-400 hover:text-slate-700 hover:bg-white"
+                  aria-label="Clear search"
+                >
+                  <X className="w-3.5 h-3.5" />
+                </button>
+              )}
             </div>
           </div>
 
@@ -197,7 +229,10 @@ export default function VocabularyStructuresLibrary({
             </label>
             <select
               value={selectedTopicId}
-              onChange={(e) => setSelectedTopicId(e.target.value)}
+              onChange={(e) => {
+                setSelectedTopicId(e.target.value);
+                setCurrentPage(1);
+              }}
               className="w-full rounded-xl border border-sage-200 bg-ivory-100 px-3 py-2 text-xs sm:text-sm text-slate-800"
             >
               <option value="all">All 20 Topics</option>
@@ -243,7 +278,10 @@ export default function VocabularyStructuresLibrary({
           ).map((k) => (
             <button
               key={k.id}
-              onClick={() => setItemKindFilter(k.id)}
+              onClick={() => {
+                setItemKindFilter(k.id);
+                setCurrentPage(1);
+              }}
               className={`px-3.5 py-1.5 rounded-xl text-xs font-semibold border transition ${
                 itemKindFilter === k.id
                   ? "bg-slate-800 text-white border-slate-800"
@@ -268,7 +306,7 @@ export default function VocabularyStructuresLibrary({
         </div>
       ) : (
         <div className="space-y-6">
-          {filteredSets.map(({ set, vocab, structures }) => (
+          {paginatedSets.map(({ set, vocab, structures }) => (
             <section
               key={set.id}
               className="bg-white rounded-2xl border border-sage-200 shadow-calm p-5 sm:p-6 space-y-5"
@@ -442,6 +480,53 @@ export default function VocabularyStructuresLibrary({
               )}
             </section>
           ))}
+
+          {/* Pagination Controls */}
+          {totalPages > 1 && (
+            <div className="flex flex-wrap items-center justify-between gap-3 bg-white rounded-2xl border border-sage-200 shadow-soft px-4 py-3">
+              <span className="text-xs font-medium text-slate-600">
+                Page {safePage} of {totalPages}
+              </span>
+
+              <div className="flex flex-wrap items-center gap-1.5">
+                <button
+                  disabled={safePage <= 1}
+                  onClick={() => setCurrentPage((p) => Math.max(1, p - 1))}
+                  className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl bg-ivory-100 border border-sage-200 text-xs font-medium text-slate-700 hover:bg-sage-50 disabled:opacity-40"
+                >
+                  <ChevronLeft className="w-3.5 h-3.5" />
+                  Previous
+                </button>
+
+                {Array.from({ length: totalPages }, (_, idx) => idx + 1).map(
+                  (pageNum) => (
+                    <button
+                      key={pageNum}
+                      onClick={() => setCurrentPage(pageNum)}
+                      className={`w-8 h-8 rounded-xl text-xs font-semibold border transition ${
+                        pageNum === safePage
+                          ? "bg-sage-600 text-white border-sage-600 shadow-soft"
+                          : "bg-white text-slate-700 border-sage-200 hover:bg-sage-50"
+                      }`}
+                    >
+                      {pageNum}
+                    </button>
+                  )
+                )}
+
+                <button
+                  disabled={safePage >= totalPages}
+                  onClick={() =>
+                    setCurrentPage((p) => Math.min(totalPages, p + 1))
+                  }
+                  className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl bg-ivory-100 border border-sage-200 text-xs font-medium text-slate-700 hover:bg-sage-50 disabled:opacity-40"
+                >
+                  Next
+                  <ChevronRight className="w-3.5 h-3.5" />
+                </button>
+              </div>
+            </div>
+          )}
         </div>
       )}
     </div>

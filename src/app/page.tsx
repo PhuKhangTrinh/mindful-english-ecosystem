@@ -9,6 +9,8 @@ import CulturalFlashcards from "@/components/CulturalFlashcards";
 import InspirationalQuotes from "@/components/InspirationalQuotes";
 import ConfidenceTracker from "@/components/ConfidenceTracker";
 import VocabularyStructuresLibrary from "@/components/VocabularyStructuresLibrary";
+import { IELTS_SPEAKING_SETS } from "@/data/ielts-speaking-sets";
+import { computeStreakSummary, markTodayStudied } from "@/lib/streak";
 import {
   DEFAULT_ECOSYSTEM_STATE,
   exportStateAsJson,
@@ -25,6 +27,7 @@ import {
   NavTab,
   ScenarioId,
   StudyDeck,
+  StudyHistoryEntry,
 } from "@/types";
 
 export default function HomePage() {
@@ -96,17 +99,58 @@ export default function HomePage() {
     setState((prev) => ({
       ...prev,
       totalPoliteExpressionsUsed: prev.totalPoliteExpressionsUsed + 1,
+      studyStreak: markTodayStudied(prev.studyStreak),
+    }));
+  };
+
+  const handleMarkStudyActivity = () => {
+    setState((prev) => ({
+      ...prev,
+      studyStreak: markTodayStudied(prev.studyStreak),
+    }));
+  };
+
+  const handleAppendHistory = (
+    entry: Omit<StudyHistoryEntry, "id" | "timestamp">
+  ) => {
+    const fullEntry: StudyHistoryEntry = {
+      id: `hist-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+      timestamp: new Date().toISOString(),
+      ...entry,
+    };
+    setState((prev) => ({
+      ...prev,
+      studyStreak: markTodayStudied(prev.studyStreak),
+      studyHistory: [fullEntry, ...(prev.studyHistory ?? [])],
     }));
   };
 
   const handleToggleMastered = (id: string) => {
     setState((prev) => {
       const exists = prev.masteredFlashcardIds.includes(id);
+      const nextMastered = exists
+        ? prev.masteredFlashcardIds.filter((item) => item !== id)
+        : [...prev.masteredFlashcardIds, id];
+      const nextHistory = !exists
+        ? [
+            {
+              id: `hist-${Date.now()}`,
+              timestamp: new Date().toISOString(),
+              type: "flashcards-vocab" as const,
+              title: "Cultural Flashcard Mastered",
+              topic: id,
+              deckName: "Built-in Pragmatics",
+              cardsReviewed: 1,
+              masteredCount: nextMastered.length,
+            },
+            ...(prev.studyHistory ?? []),
+          ]
+        : prev.studyHistory ?? [];
       return {
         ...prev,
-        masteredFlashcardIds: exists
-          ? prev.masteredFlashcardIds.filter((item) => item !== id)
-          : [...prev.masteredFlashcardIds, id],
+        masteredFlashcardIds: nextMastered,
+        studyStreak: markTodayStudied(prev.studyStreak),
+        studyHistory: nextHistory,
       };
     });
   };
@@ -185,10 +229,27 @@ export default function HomePage() {
       createdAt: new Date().toISOString(),
       ...card,
     };
-    setState((prev) => ({
-      ...prev,
-      customFlashcards: [newCard, ...(prev.customFlashcards ?? [])],
-    }));
+    setState((prev) => {
+      const deckName =
+        prev.customDecks?.find((d) => d.id === card.deckId)?.name ??
+        "Personal Library";
+      const histEntry: StudyHistoryEntry = {
+        id: `hist-${Date.now()}`,
+        timestamp: new Date().toISOString(),
+        type: "flashcards-vocab",
+        title: `Saved Vocab / Card: ${card.front}`,
+        topic: card.registerOrCategory,
+        deckName,
+        savedItemTerm: card.front,
+        cardsReviewed: 1,
+      };
+      return {
+        ...prev,
+        customFlashcards: [newCard, ...(prev.customFlashcards ?? [])],
+        studyStreak: markTodayStudied(prev.studyStreak),
+        studyHistory: [histEntry, ...(prev.studyHistory ?? [])],
+      };
+    });
     showToast("Added custom flashcard.");
   };
 
@@ -205,6 +266,18 @@ export default function HomePage() {
     setState((prev) => ({
       ...prev,
       customFlashcards: [...newCards, ...(prev.customFlashcards ?? [])],
+      studyStreak: markTodayStudied(prev.studyStreak),
+      studyHistory: [
+        {
+          id: `hist-${now}`,
+          timestamp: new Date().toISOString(),
+          type: "flashcards-vocab",
+          title: `Imported ${newCards.length} Flashcards`,
+          topic: `${newCards.length} imported terms`,
+          cardsReviewed: newCards.length,
+        },
+        ...(prev.studyHistory ?? []),
+      ],
     }));
     showToast(`Imported ${newCards.length} flashcards.`);
   };
@@ -232,12 +305,32 @@ export default function HomePage() {
   };
 
   const handleToggleCustomCardMastered = (cardId: string) => {
-    setState((prev) => ({
-      ...prev,
-      customFlashcards: (prev.customFlashcards ?? []).map((c) =>
+    setState((prev) => {
+      const target = prev.customFlashcards?.find((c) => c.id === cardId);
+      const nextCards = (prev.customFlashcards ?? []).map((c) =>
         c.id === cardId ? { ...c, mastered: !c.mastered } : c
-      ),
-    }));
+      );
+      const becomingMastered = target && !target.mastered;
+      return {
+        ...prev,
+        customFlashcards: nextCards,
+        studyStreak: markTodayStudied(prev.studyStreak),
+        studyHistory: becomingMastered
+          ? [
+              {
+                id: `hist-${Date.now()}`,
+                timestamp: new Date().toISOString(),
+                type: "flashcards-vocab" as const,
+                title: `Mastered Custom Card: ${target.front}`,
+                topic: target.registerOrCategory,
+                cardsReviewed: 1,
+                masteredCount: nextCards.filter((c) => c.mastered).length,
+              },
+              ...(prev.studyHistory ?? []),
+            ]
+          : prev.studyHistory ?? [],
+      };
+    });
   };
 
   const handleAddConfidenceLog = (
@@ -257,6 +350,44 @@ export default function HomePage() {
     }));
   };
 
+  const handleDeleteHistoryEntry = (id: string) => {
+    setState((prev) => ({
+      ...prev,
+      studyHistory: (prev.studyHistory ?? []).filter((h) => h.id !== id),
+    }));
+  };
+
+  const handleClearAllHistory = () => {
+    setState((prev) => ({
+      ...prev,
+      studyHistory: [],
+    }));
+    showToast("Cleared practice & study history.");
+  };
+
+  const handleRepracticeHistory = (entry: StudyHistoryEntry) => {
+    if (entry.type === "ielts-speaking") {
+      const matched = entry.topicSetId
+        ? IELTS_SPEAKING_SETS.find((s) => s.id === entry.topicSetId)
+        : IELTS_SPEAKING_SETS.find(
+            (s) => s.topic.toLowerCase() === entry.topic.toLowerCase()
+          );
+      if (matched) {
+        setExaminerTopicSet(matched);
+      }
+      setActiveTab("quotes");
+      return;
+    }
+    if (entry.type === "mindful-talk" && entry.scenarioId) {
+      setState((prev) => ({ ...prev, lastScenarioId: entry.scenarioId! }));
+      setActiveTab("studio");
+      return;
+    }
+    setActiveTab("flashcards");
+  };
+
+  const streakSummary = computeStreakSummary(state.studyStreak);
+
   return (
     <NavigationShell
       activeTab={activeTab}
@@ -266,6 +397,7 @@ export default function HomePage() {
       politeCount={
         state.totalPoliteExpressionsUsed + state.masteredFlashcardIds.length
       }
+      streakSummary={streakSummary}
     >
       {toast && (
         <div className="fixed top-4 right-4 z-50 bg-slate-900 text-white text-xs font-medium px-4 py-2.5 rounded-xl shadow-calm">
@@ -303,6 +435,28 @@ export default function HomePage() {
           }
           onPoliteExpressionPracticed={handlePolitePracticed}
           onReflectInConfidenceCoach={handleReflectInConfidenceCoach}
+          onOpenHistory={() => setActiveTab("tracker")}
+          onLogMindfulTurn={(turn) => {
+            handleMarkStudyActivity();
+            handleAppendHistory({
+              type: "mindful-talk",
+              title: `MindfulTalk • ${turn.scenarioTitle}`,
+              topic: turn.userText,
+              scenarioId: turn.scenarioId,
+              mindfulTranscript: [
+                {
+                  role: "user",
+                  text: turn.userText,
+                  toneLabel: turn.toneLabel,
+                  toneScore: turn.toneScore,
+                },
+                {
+                  role: "assistant",
+                  text: turn.assistantText,
+                },
+              ],
+            });
+          }}
         />
       )}
 
@@ -343,6 +497,9 @@ export default function HomePage() {
           onSaveToFlashcards={handleAddCustomCard}
           onAddDeck={handleAddDeck}
           onOpenVocabLibrary={() => setActiveTab("vocab-structures")}
+          onOpenHistory={() => setActiveTab("tracker")}
+          onMarkStudyActivity={handleMarkStudyActivity}
+          onLogIeltsSession={handleAppendHistory}
         />
       )}
 
@@ -352,7 +509,12 @@ export default function HomePage() {
           totalPoliteExpressions={state.totalPoliteExpressionsUsed}
           masteredFlashcardsCount={state.masteredFlashcardIds.length}
           pauseSessionsCompleted={state.pauseSessionsCompleted}
+          streakSummary={streakSummary}
+          studyHistory={state.studyHistory ?? []}
           onAddLog={handleAddConfidenceLog}
+          onDeleteHistoryEntry={handleDeleteHistoryEntry}
+          onClearAllHistory={handleClearAllHistory}
+          onRepracticeHistory={handleRepracticeHistory}
         />
       )}
 

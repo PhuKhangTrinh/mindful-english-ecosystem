@@ -11,7 +11,9 @@ import {
   Download,
   Upload,
   Sparkles,
+  Flame,
 } from "lucide-react";
+import { ComputedStreakSummary } from "@/lib/streak";
 import { NavTab } from "@/types";
 
 interface NavigationShellProps {
@@ -20,6 +22,7 @@ interface NavigationShellProps {
   onExportJson: () => void;
   onImportJson: (file: File) => void;
   politeCount: number;
+  streakSummary: ComputedStreakSummary;
   children: React.ReactNode;
 }
 
@@ -75,6 +78,7 @@ export default function NavigationShell({
   onExportJson,
   onImportJson,
   politeCount,
+  streakSummary,
   children,
 }: NavigationShellProps) {
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -144,8 +148,45 @@ export default function NavigationShell({
           </nav>
         </div>
 
-        {/* Bottom Progress Pill + JSON Export/Import */}
+        {/* Bottom Progress Pill + Daily Streak + JSON Export/Import */}
         <div className="space-y-3 pt-4 border-t border-sage-200/80">
+          {/* Daily Study Streak Badge */}
+          <button
+            onClick={() => onSelectTab("tracker")}
+            className={`w-full text-left rounded-xl p-3 border transition ${
+              streakSummary.todayCompleted
+                ? "bg-amber-50/90 border-amber-200"
+                : "bg-white/90 border-sage-200 hover:bg-amber-50/40"
+            }`}
+          >
+            <div className="flex items-center justify-between gap-2">
+              <span className="inline-flex items-center gap-1.5 text-xs font-bold text-slate-800">
+                <Flame
+                  className={`w-4 h-4 ${
+                    streakSummary.todayCompleted
+                      ? "text-amber-600 fill-amber-500"
+                      : "text-slate-400"
+                  }`}
+                />
+                {streakSummary.currentStreak}-Day Streak
+              </span>
+              <span
+                className={`text-[10px] font-semibold px-2 py-0.5 rounded-full ${
+                  streakSummary.todayCompleted
+                    ? "bg-sage-600 text-white"
+                    : "bg-amber-100 text-amber-800"
+                }`}
+              >
+                {streakSummary.todayCompleted ? "Today Done" : "1 Goal Left"}
+              </span>
+            </div>
+            {!streakSummary.todayCompleted && (
+              <p className="text-[11px] text-slate-500 mt-1">
+                Complete any practice or flashcard today to keep your streak.
+              </p>
+            )}
+          </button>
+
           <div className="bg-white/80 rounded-xl p-3.5 border border-sage-200/70">
             <p className="text-xs text-slate-500 font-medium">
               Polite Expressions Practiced
@@ -202,6 +243,24 @@ export default function NavigationShell({
           </div>
         </div>
         <div className="flex items-center gap-1.5">
+          <button
+            onClick={() => onSelectTab("tracker")}
+            className={`inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border text-xs font-bold ${
+              streakSummary.todayCompleted
+                ? "bg-amber-50 border-amber-300 text-amber-800"
+                : "bg-white border-sage-200 text-slate-700"
+            }`}
+            aria-label="Daily Study Streak"
+          >
+            <Flame
+              className={`w-3.5 h-3.5 ${
+                streakSummary.todayCompleted
+                  ? "text-amber-600 fill-amber-500"
+                  : "text-slate-400"
+              }`}
+            />
+            {streakSummary.currentStreak}d
+          </button>
           <button
             onClick={onExportJson}
             className="p-2 rounded-lg bg-white border border-sage-200 text-slate-700"
