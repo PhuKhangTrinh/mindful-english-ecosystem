@@ -7,6 +7,7 @@ import {
   Layers,
   Quote,
   TrendingUp,
+  BookText,
   Download,
   Upload,
   Sparkles,
@@ -26,6 +27,7 @@ const NAV_ITEMS: {
   id: NavTab;
   label: string;
   shortLabel: string;
+  subtitle?: string;
   icon: React.ComponentType<{ className?: string }>;
 }[] = [
   {
@@ -57,6 +59,13 @@ const NAV_ITEMS: {
     label: "Confidence Tracker",
     shortLabel: "Tracker",
     icon: TrendingUp,
+  },
+  {
+    id: "vocab-structures",
+    label: "Vocabulary & Structures",
+    shortLabel: "Vocab",
+    subtitle: "IELTS banks & patterns",
+    icon: BookText,
   },
 ];
 
@@ -118,7 +127,14 @@ export default function NavigationShell({
                       isActive ? "text-sage-600" : "text-slate-500"
                     }`}
                   />
-                  <span>{item.label}</span>
+                  <div className="text-left">
+                    <span className="block leading-tight">{item.label}</span>
+                    {item.subtitle && (
+                      <span className="block text-[11px] font-normal text-slate-500 mt-0.5">
+                        {item.subtitle}
+                      </span>
+                    )}
+                  </div>
                   {item.id === "studio" && isActive && (
                     <span className="ml-auto w-2 h-2 rounded-full bg-amber-600" />
                   )}

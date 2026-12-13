@@ -1,9 +1,12 @@
 "use client";
 
-import React, { useMemo, useRef, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import {
+  AlertTriangle,
   Award,
   Bookmark,
+  BookmarkPlus,
+  BookOpen,
   Globe,
   GraduationCap,
   Mic,
@@ -16,6 +19,7 @@ import {
   Volume2,
 } from "lucide-react";
 import { ACCENT_PRESETS, INSPIRATIONAL_QUOTES } from "@/data/content";
+import { IELTS_SPEAKING_SETS } from "@/data/ielts-speaking-sets";
 import {
   createSpeechRecognition,
   speakText,
@@ -23,19 +27,30 @@ import {
 } from "@/lib/speech";
 import {
   AccentPresetId,
+  CustomFlashcard,
   IeltsEvaluation,
   IeltsExaminerMessage,
   IeltsPart,
+  IeltsSpeakingTopicSet,
   InspirationalQuote,
   QuoteCategory,
   QuoteLanguage,
+  StudyDeck,
 } from "@/types";
 
 interface InspirationalQuotesProps {
   favoriteQuoteIds: string[];
+  decks?: StudyDeck[];
+  initialTopicSet?: IeltsSpeakingTopicSet | null;
+  onClearInitialTopicSet?: () => void;
   accentId?: AccentPresetId;
   speechRate?: 0.85 | 1.0;
   onToggleFavorite: (id: string) => void;
+  onSaveToFlashcards?: (
+    card: Omit<CustomFlashcard, "id" | "createdAt" | "mastered">
+  ) => void;
+  onAddDeck?: (deck: Omit<StudyDeck, "id" | "createdAt">) => StudyDeck;
+  onOpenVocabLibrary?: () => void;
 }
 
 const CATEGORIES: ("All" | QuoteCategory)[] = [
@@ -56,6 +71,7 @@ const IELTS_PARTS: IeltsPart[] = [
   "Part 1",
   "Part 2",
   "Part 3",
+  "Full Mock",
   "Free Practice",
 ];
 
@@ -88,9 +104,15 @@ function getDailyQuoteIndex(): number {
 
 export default function InspirationalQuotes({
   favoriteQuoteIds,
+  decks = [],
+  initialTopicSet = null,
+  onClearInitialTopicSet,
   accentId = "us-warm",
   speechRate = 1.0,
   onToggleFavorite,
+  onSaveToFlashcards,
+  onAddDeck,
+  onOpenVocabLibrary,
 }: InspirationalQuotesProps) {
   // Right column: Quotes Hub state
   const [categoryFilter, setCategoryFilter] = useState<"All" | QuoteCategory>(
@@ -104,10 +126,14 @@ export default function InspirationalQuotes({
     getDailyQuoteIndex()
   );
 
-  // Left column: Free-Practice & IELTS Speaking Examiner AI state
+  // Left column: Free-Practice & Authentic IELTS Speaking Examiner AI state
+  const [selectedSetId, setSelectedSetId] = useState<string>("custom");
   const [topicInput, setTopicInput] = useState("");
   const [activeTopic, setActiveTopic] = useState<string | null>(null);
+  const [activeSetId, setActiveSetId] = useState<string | undefined>(undefined);
   const [selectedPart, setSelectedPart] = useState<IeltsPart>("Part 1");
+  const [enableScoring, setEnableScoring] = useState(true);
+  const [showTopicBankPanel, setShowTopicBankPanel] = useState(false);
   const [examinerMessages, setExaminerMessages] = useState<
     IeltsExaminerMessage[]
   >([]);
@@ -147,15 +173,28 @@ export default function InspirationalQuotes({
     });
   }, [categoryFilter, languageFilter, savedOnly, favoriteQuoteIds]);
 
+  const activeCuratedSet = useMemo(() => {
+    const id = activeSetId ?? (selectedSetId !== "custom" ? selectedSetId : undefined);
+    if (!id) return undefined;
+    return IELTS_SPEAKING_SETS.find((s) => s.id === id);
+  }, [activeSetId, selectedSetId]);
+
   const startExaminerSession = async (
     customTopic?: string,
-    overridePart?: IeltsPart
+    overridePart?: IeltsPart,
+    overrideSetId?: string
   ) => {
-    const chosenTopic = (customTopic ?? topicInput).trim();
+    const chosenSetId =
+      overrideSetId ?? (selectedSetId !== "custom" ? selectedSetId : undefined);
+    const curated = chosenSetId
+      ? IELTS_SPEAKING_SETS.find((s) => s.id === chosenSetId)
+      : undefined;
+    const chosenTopic = (customTopic ?? curated?.topic ?? topicInput).trim();
     if (!chosenTopic) return;
 
     const partToUse = overridePart ?? selectedPart;
     setActiveTopic(chosenTopic);
+    setActiveSetId(chosenSetId);
     setTopicInput(chosenTopic);
     setExaminerMessages([]);
     setEvaluation(null);
@@ -168,6 +207,7 @@ export default function InspirationalQuotes({
         body: JSON.stringify({
           action: "question",
           topic: chosenTopic,
+          topicSetId: chosenSetId,
           part: partToUse,
           history: [],
         }),
@@ -209,6 +249,18 @@ export default function InspirationalQuotes({
     }
   };
 
+  useEffect(() => {
+    if (initialTopicSet) {
+      setSelectedSetId(initialTopicSet.id);
+      setTopicInput(initialTopicSet.topic);
+      setSelectedPart("Full Mock");
+      setShowTopicBankPanel(true);
+      void startExaminerSession(initialTopicSet.topic, "Full Mock", initialTopicSet.id);
+      onClearInitialTopicSet?.();
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [initialTopicSet]);
+
   const handleSendAnswer = async () => {
     const trimmed = answerInput.trim();
     if (!trimmed || !activeTopic || isLoadingQuestion) return;
@@ -236,6 +288,7 @@ export default function InspirationalQuotes({
         body: JSON.stringify({
           action: "question",
           topic: activeTopic,
+          topicSetId: activeSetId,
           part: selectedPart,
           history: nextMessages.map((m) => ({ role: m.role, text: m.text })),
         }),
@@ -263,7 +316,7 @@ export default function InspirationalQuotes({
   };
 
   const handleEvaluateSpeaking = async () => {
-    if (!activeTopic || isEvaluating) return;
+    if (!activeTopic || isEvaluating || !enableScoring) return;
     const userTurns = examinerMessages.filter((m) => m.role === "user");
     if (userTurns.length === 0) return;
 
@@ -275,6 +328,7 @@ export default function InspirationalQuotes({
         body: JSON.stringify({
           action: "evaluate",
           topic: activeTopic,
+          topicSetId: activeSetId,
           part: selectedPart,
           history: examinerMessages.map((m) => ({
             role: m.role,
@@ -338,9 +392,36 @@ export default function InspirationalQuotes({
     recognitionRef.current?.stop();
     setIsRecording(false);
     setActiveTopic(null);
+    setActiveSetId(undefined);
     setExaminerMessages([]);
     setEvaluation(null);
     setAnswerInput("");
+  };
+
+  const handleSaveItemToDeck = (
+    front: string,
+    back: string,
+    exampleOrNote: string,
+    registerOrCategory: string
+  ) => {
+    if (!onSaveToFlashcards) return;
+    let deckId = decks[0]?.id;
+    if (!deckId && onAddDeck) {
+      const created = onAddDeck({
+        name: "IELTS Speaking Bank",
+        description: "Saved vocabulary & sentence structures.",
+        tag: "IELTS",
+      });
+      deckId = created.id;
+    }
+    if (!deckId) return;
+    onSaveToFlashcards({
+      deckId,
+      front,
+      back,
+      exampleOrNote,
+      registerOrCategory,
+    });
   };
 
   const userTurnCount = examinerMessages.filter((m) => m.role === "user").length;
@@ -351,10 +432,10 @@ export default function InspirationalQuotes({
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h2 className="text-xl md:text-2xl font-bold text-slate-900">
-            Quotes &amp; Free-Practice IELTS Examiner
+            Quotes &amp; Authentic IELTS Speaking Examiner
           </h2>
           <p className="text-sm text-slate-600">
-            Practice any custom topic with an interactive IELTS Speaking Examiner on the left, while drawing inspiration from bilingual quotes on the right.
+            Practice Ngoc Bach (2021) topic sets or custom topics with official 4-criteria IELTS grading on the left, and bilingual quotes on the right.
           </p>
         </div>
 
@@ -372,86 +453,244 @@ export default function InspirationalQuotes({
 
       {/* Split-Screen Workspace */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-        {/* LEFT COLUMN: Free-Practice & IELTS Speaking Examiner AI */}
+        {/* LEFT COLUMN: Authentic IELTS Speaking Examiner AI */}
         <section className="lg:col-span-6 bg-white rounded-2xl border border-sage-200 shadow-calm p-5 sm:p-6 space-y-4">
-          <div className="flex items-center justify-between gap-2 border-b border-sage-100 pb-3.5">
+          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-sage-100 pb-3.5">
             <div className="flex items-center gap-2.5">
               <div className="w-9 h-9 rounded-xl bg-sage-600 text-white flex items-center justify-center shrink-0">
                 <GraduationCap className="w-5 h-5" />
               </div>
               <div>
                 <h3 className="text-base font-bold text-slate-900">
-                  Free-Practice &amp; IELTS Speaking Examiner
+                  IELTS Speaking Examiner AI
                 </h3>
                 <p className="text-xs text-slate-500">
-                  Custom topics, Part 1–3 follow-ups &amp; Band-style evaluation
+                  Ngoc Bach (2021) 20-topic bank • Custom topics • FC / LR / GRA / P
                 </p>
               </div>
             </div>
 
-            {activeTopic && (
-              <button
-                onClick={handleResetSession}
-                className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-ivory-100 border border-sage-200 text-xs font-medium text-slate-700 hover:bg-sage-50"
-              >
-                <RotateCcw className="w-3.5 h-3.5" />
-                New Topic
-              </button>
-            )}
+            <div className="flex items-center gap-1.5">
+              {activeCuratedSet && (
+                <button
+                  onClick={() => setShowTopicBankPanel((s) => !s)}
+                  className={`inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-semibold border transition ${
+                    showTopicBankPanel
+                      ? "bg-amber-50 border-amber-300 text-amber-800"
+                      : "bg-sage-50 border-sage-200 text-sage-700 hover:bg-sage-100"
+                  }`}
+                >
+                  <BookOpen className="w-3.5 h-3.5" />
+                  Topic Vocab &amp; Structures
+                </button>
+              )}
+
+              {activeTopic && (
+                <button
+                  onClick={handleResetSession}
+                  className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-ivory-100 border border-sage-200 text-xs font-medium text-slate-700 hover:bg-sage-50"
+                >
+                  <RotateCcw className="w-3.5 h-3.5" />
+                  New Topic
+                </button>
+              )}
+            </div>
           </div>
 
-          {/* Topic Setup (when no active session or switching) */}
+          {/* Curated Topic Vocabulary & Structures Drawer (Synced with Sidebar Tab) */}
+          {showTopicBankPanel && activeCuratedSet && (
+            <div className="rounded-xl bg-sage-50/70 border border-sage-200 p-4 space-y-3">
+              <div className="flex items-center justify-between gap-2">
+                <p className="text-xs font-bold text-sage-800">
+                  {activeCuratedSet.topic} — Ready-Made Vocab &amp; Structures
+                </p>
+                {onOpenVocabLibrary && (
+                  <button
+                    onClick={onOpenVocabLibrary}
+                    className="text-[11px] font-semibold text-amber-700 hover:underline"
+                  >
+                    Open Full Library →
+                  </button>
+                )}
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                {activeCuratedSet.vocabularyBank.map((v) => (
+                  <div
+                    key={v.id}
+                    className="bg-white rounded-lg p-2.5 border border-sage-200 text-xs space-y-1"
+                  >
+                    <div className="flex items-center justify-between gap-1">
+                      <span className="font-bold text-slate-900">{v.term}</span>
+                      <div className="flex items-center gap-1">
+                        <button
+                          onClick={() => speakWithActiveAccent(v.term)}
+                          className="p-1 rounded text-slate-500 hover:text-sage-700"
+                          title="Listen"
+                        >
+                          <Volume2 className="w-3 h-3" />
+                        </button>
+                        {onSaveToFlashcards && (
+                          <button
+                            onClick={() =>
+                              handleSaveItemToDeck(
+                                v.term,
+                                v.meaning,
+                                v.example,
+                                `${activeCuratedSet.topic} • ${v.type}`
+                              )
+                            }
+                            className="p-1 rounded text-sage-700 hover:bg-sage-50"
+                            title="Save to Flashcard Deck"
+                          >
+                            <BookmarkPlus className="w-3 h-3" />
+                          </button>
+                        )}
+                      </div>
+                    </div>
+                    <p className="text-[11px] text-slate-600">{v.meaning}</p>
+                  </div>
+                ))}
+              </div>
+
+              <div className="space-y-1.5">
+                {activeCuratedSet.structuresBank.map((st) => (
+                  <div
+                    key={st.id}
+                    className="bg-white rounded-lg p-2.5 border border-sage-200 text-xs flex items-start justify-between gap-2"
+                  >
+                    <div>
+                      <span className="font-semibold text-amber-800">
+                        [{st.category}]{" "}
+                      </span>
+                      <span className="font-medium text-slate-900">
+                        {st.pattern}
+                      </span>
+                      <p className="text-[11px] text-slate-600 italic mt-0.5">
+                        “{st.example}”
+                      </p>
+                    </div>
+                    {onSaveToFlashcards && (
+                      <button
+                        onClick={() =>
+                          handleSaveItemToDeck(
+                            st.pattern,
+                            st.meaning,
+                            st.example,
+                            `${activeCuratedSet.topic} • ${st.category}`
+                          )
+                        }
+                        className="p-1 rounded text-sage-700 hover:bg-sage-50 shrink-0"
+                        title="Save to Flashcard Deck"
+                      >
+                        <BookmarkPlus className="w-3.5 h-3.5" />
+                      </button>
+                    )}
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+
+          {/* Topic Setup (when no active session) */}
           {!activeTopic ? (
             <div className="space-y-4">
+              {/* Curated Ngoc Bach Topic Selector */}
+              <div>
+                <label
+                  htmlFor="ngoc-bach-select"
+                  className="block text-xs font-semibold text-slate-700 mb-1.5"
+                >
+                  Choose a Ngoc Bach (2021) Topic Set or Enter Custom Topic
+                </label>
+                <select
+                  id="ngoc-bach-select"
+                  value={selectedSetId}
+                  onChange={(e) => {
+                    const val = e.target.value;
+                    setSelectedSetId(val);
+                    if (val !== "custom") {
+                      const found = IELTS_SPEAKING_SETS.find((s) => s.id === val);
+                      if (found) setTopicInput(found.topic);
+                    } else {
+                      setTopicInput("");
+                    }
+                  }}
+                  className="w-full rounded-xl border border-sage-200 bg-ivory-100 px-3.5 py-2 text-xs sm:text-sm text-slate-800"
+                >
+                  <option value="custom">Custom Topic (Type your own below)</option>
+                  {IELTS_SPEAKING_SETS.map((s) => (
+                    <option key={s.id} value={s.id}>
+                      {s.topic} — {s.summary}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
               <div>
                 <label
                   htmlFor="ielts-topic-input"
                   className="block text-xs font-semibold text-slate-700 mb-1.5"
                 >
-                  Enter any topic, IELTS question, or real-life scenario
+                  Topic, IELTS Prompt, or Real-Life Scenario
                 </label>
                 <textarea
                   id="ielts-topic-input"
-                  rows={3}
+                  rows={2}
                   value={topicInput}
-                  onChange={(e) => setTopicInput(e.target.value)}
-                  placeholder="e.g., Describe a time you stayed calm under pressure, or paste an IELTS Part 2/3 prompt..."
-                  className="w-full rounded-xl border border-sage-200 bg-ivory-100/70 px-3.5 py-2.5 text-sm text-slate-800 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-sage-400"
+                  onChange={(e) => {
+                    setTopicInput(e.target.value);
+                    if (selectedSetId !== "custom") setSelectedSetId("custom");
+                  }}
+                  placeholder="e.g., Describe a time you stayed calm under pressure, or pick a topic above..."
+                  className="w-full rounded-xl border border-sage-200 bg-ivory-100/70 px-3.5 py-2 text-sm text-slate-800 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-sage-400"
                 />
               </div>
 
-              {/* Part Selector */}
-              <div className="space-y-1.5">
-                <span className="text-xs font-semibold text-slate-700">
-                  Starting Format
-                </span>
-                <div className="flex flex-wrap gap-1.5">
-                  {IELTS_PARTS.map((part) => (
-                    <button
-                      key={part}
-                      onClick={() => setSelectedPart(part)}
-                      className={`px-3 py-1.5 rounded-lg text-xs font-medium border transition ${
-                        selectedPart === part
-                          ? "bg-slate-800 text-white border-slate-800"
-                          : "bg-ivory-100 text-slate-700 border-sage-200 hover:bg-sage-50"
-                      }`}
-                    >
-                      {part}
-                    </button>
-                  ))}
+              {/* Part Selector + Examiner Scoring Toggle */}
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <div className="space-y-1.5">
+                  <span className="text-xs font-semibold text-slate-700">
+                    Exam Part / Format
+                  </span>
+                  <div className="flex flex-wrap gap-1.5">
+                    {IELTS_PARTS.map((part) => (
+                      <button
+                        key={part}
+                        onClick={() => setSelectedPart(part)}
+                        className={`px-2.5 py-1.5 rounded-lg text-xs font-medium border transition ${
+                          selectedPart === part
+                            ? "bg-slate-800 text-white border-slate-800"
+                            : "bg-ivory-100 text-slate-700 border-sage-200 hover:bg-sage-50"
+                        }`}
+                      >
+                        {part}
+                      </button>
+                    ))}
+                  </div>
                 </div>
+
+                <label className="inline-flex items-center gap-2 text-xs font-medium text-slate-700 cursor-pointer pt-4">
+                  <input
+                    type="checkbox"
+                    checked={enableScoring}
+                    onChange={(e) => setEnableScoring(e.target.checked)}
+                    className="rounded border-sage-300 text-sage-600 focus:ring-sage-500"
+                  />
+                  Examiner Scoring &amp; Feedback
+                </label>
               </div>
 
               {/* Quick Topic Starters */}
               <div className="space-y-1.5">
                 <span className="text-xs font-semibold text-slate-600">
-                  Or try a quick prompt:
+                  Or try a quick custom prompt:
                 </span>
                 <div className="flex flex-wrap gap-1.5">
                   {QUICK_TOPICS.map((qt) => (
                     <button
                       key={qt}
-                      onClick={() => startExaminerSession(qt)}
+                      onClick={() => startExaminerSession(qt, selectedPart, undefined)}
                       className="text-left text-xs px-3 py-1.5 rounded-xl bg-sage-50 border border-sage-200 text-sage-800 hover:bg-sage-100 transition"
                     >
                       {qt}
@@ -591,17 +830,19 @@ export default function InspirationalQuotes({
                 </div>
 
                 {/* Evaluate / Score My Speaking Button */}
-                <button
-                  type="button"
-                  onClick={handleEvaluateSpeaking}
-                  disabled={userTurnCount === 0 || isEvaluating}
-                  className="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-amber-600 text-white text-xs sm:text-sm font-semibold hover:bg-amber-700 disabled:opacity-40 transition"
-                >
-                  <Award className="w-4 h-4" />
-                  {isEvaluating
-                    ? "Scoring Your Speaking..."
-                    : "Evaluate / Score My Speaking"}
-                </button>
+                {enableScoring && (
+                  <button
+                    type="button"
+                    onClick={handleEvaluateSpeaking}
+                    disabled={userTurnCount === 0 || isEvaluating}
+                    className="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-amber-600 text-white text-xs sm:text-sm font-semibold hover:bg-amber-700 disabled:opacity-40 transition"
+                  >
+                    <Award className="w-4 h-4" />
+                    {isEvaluating
+                      ? "Scoring Your Speaking..."
+                      : "Evaluate / Score My Speaking"}
+                  </button>
+                )}
               </div>
 
               {/* IELTS Structured Evaluation Results */}
@@ -610,10 +851,10 @@ export default function InspirationalQuotes({
                   <div className="flex flex-wrap items-center justify-between gap-2 border-b border-sage-200 pb-3">
                     <div>
                       <p className="text-xs font-semibold uppercase tracking-wide text-sage-700">
-                        IELTS Speaking Assessment
+                        Official IELTS Speaking Assessment
                       </p>
                       <p className="text-lg font-bold text-slate-900">
-                        Estimated Band: {evaluation.overallBand.toFixed(1)}
+                        Estimated Overall Band: {evaluation.overallBand.toFixed(1)}
                       </p>
                     </div>
                     <span className="text-[11px] font-medium px-2.5 py-1 rounded-full bg-white border border-sage-200 text-slate-600">
@@ -625,7 +866,7 @@ export default function InspirationalQuotes({
                     </span>
                   </div>
 
-                  {/* 4 Criteria */}
+                  {/* 4 Official Criteria */}
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                     {evaluation.criteria.map((c) => (
                       <div
@@ -636,7 +877,7 @@ export default function InspirationalQuotes({
                           <span className="text-xs font-bold text-slate-800">
                             {c.criterion}
                           </span>
-                          <span className="text-xs font-bold px-2 py-0.5 rounded-md bg-sage-100 text-sage-800">
+                          <span className="text-xs font-bold px-2 py-0.5 rounded-md bg-sage-100 text-sage-800 shrink-0">
                             {c.band.toFixed(1)}
                           </span>
                         </div>
@@ -647,11 +888,43 @@ export default function InspirationalQuotes({
                     ))}
                   </div>
 
+                  {evaluation.pronunciationNote && (
+                    <p className="text-[11px] text-amber-800 bg-amber-50/80 border border-amber-200 rounded-xl px-3 py-2">
+                      {evaluation.pronunciationNote}
+                    </p>
+                  )}
+
+                  {/* Pinpointed Errors */}
+                  {evaluation.errors && evaluation.errors.length > 0 && (
+                    <div className="bg-white rounded-xl p-3 border border-sage-200 space-y-2">
+                      <p className="text-xs font-bold text-slate-800 flex items-center gap-1.5">
+                        <AlertTriangle className="w-3.5 h-3.5 text-amber-600" />
+                        Specific Polish &amp; Error Pinpoints
+                      </p>
+                      <div className="space-y-1.5">
+                        {evaluation.errors.map((err, i) => (
+                          <div key={i} className="text-xs text-slate-700">
+                            <span className="line-through text-slate-400">
+                              {err.original}
+                            </span>{" "}
+                            →{" "}
+                            <span className="font-semibold text-sage-800">
+                              {err.improved}
+                            </span>{" "}
+                            <span className="text-slate-500">
+                              ({err.reason})
+                            </span>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+
                   {/* C1-C2 Upgrades */}
                   {evaluation.c1c2Upgrades.length > 0 && (
                     <div className="bg-white rounded-xl p-3 border border-sage-200 space-y-2">
                       <p className="text-xs font-bold text-amber-800">
-                        C1–C2 Vocabulary &amp; Idiom Upgrades
+                        C1–C2 Collocations &amp; Vocabulary Upgrades
                       </p>
                       <div className="space-y-1.5">
                         {evaluation.c1c2Upgrades.map((up, i) => (
@@ -668,18 +941,18 @@ export default function InspirationalQuotes({
                     </div>
                   )}
 
-                  {/* Sample Rewrite */}
+                  {/* Band 8.0+ Upgraded Model Response */}
                   <div className="bg-white rounded-xl p-3 border border-sage-200 space-y-1.5">
                     <div className="flex items-center justify-between gap-2">
                       <p className="text-xs font-bold text-slate-800">
-                        Natural Band 7.5+ Sample Rewrite
+                        Band 8.0+ Upgraded Model Response
                       </p>
                       <button
                         onClick={() =>
                           speakWithActiveAccent(evaluation.sampleRewrite)
                         }
                         className="p-1.5 rounded-lg bg-sage-50 text-sage-700 hover:bg-sage-100"
-                        title="Listen to sample rewrite"
+                        title="Listen to Band 8.0+ model response"
                       >
                         <Volume2 className="w-3.5 h-3.5" />
                       </button>
@@ -788,7 +1061,8 @@ export default function InspirationalQuotes({
                     `Discuss this quote by ${featuredQuote.author}: "${getEnglishText(
                       featuredQuote
                     )}"`,
-                    "Part 3"
+                    "Part 3",
+                    undefined
                   )
                 }
                 className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white border border-sage-200 text-xs font-semibold text-sage-700 hover:bg-sage-50 transition"
@@ -920,7 +1194,8 @@ export default function InspirationalQuotes({
                               `Reflect on ${quote.author}'s quote: "${getEnglishText(
                                 quote
                               )}"`,
-                              "Part 3"
+                              "Part 3",
+                              undefined
                             )
                           }
                           className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-sage-50 border border-sage-200 text-xs font-medium text-sage-700 hover:bg-sage-100"

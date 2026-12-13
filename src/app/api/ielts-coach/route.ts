@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import {
   evaluateSpeakingLocally,
+  findTopicSet,
   generateLocalExaminerTurn,
 } from "@/lib/ieltsCoachEngine";
 import { IeltsEvaluation, IeltsPart } from "@/types";
@@ -8,6 +9,7 @@ import { IeltsEvaluation, IeltsPart } from "@/types";
 interface IeltsCoachRequestBody {
   action: "question" | "evaluate";
   topic: string;
+  topicSetId?: string;
   part?: IeltsPart;
   history?: { role: "examiner" | "user"; text: string }[];
 }
@@ -15,62 +17,90 @@ interface IeltsCoachRequestBody {
 function buildQuestionPrompt(
   topic: string,
   part: IeltsPart,
-  history: { role: "examiner" | "user"; text: string }[]
+  history: { role: "examiner" | "user"; text: string }[],
+  topicSetId?: string
 ): string {
+  const curated = findTopicSet(topicSetId, topic);
   const transcript = history
     .slice(-8)
     .map((m) => `${m.role === "examiner" ? "Examiner" : "Candidate"}: ${m.text}`)
     .join("\n");
 
-  return `You are a warm, encouraging IELTS Speaking Examiner & Communication Coach.
+  const curatedHint = curated
+    ? `\nCurated Ngoc Bach Topic Reference (${curated.topic}):
+Part 1 examples: ${curated.part1Questions.join(" | ")}
+Part 2 cue card: ${curated.part2CueCard.prompt}
+Part 3 examples: ${curated.part3Questions.join(" | ")}`
+    : "";
+
+  return `You are an authentic, fair, and encouraging IELTS Speaking Examiner.
 Topic / Scenario: "${topic}"
-Requested Stage: "${part}"
+Requested Exam Format: "${part}"${curatedHint}
 Transcript so far:
 ${transcript || "(Session just started)"}
 
 Rules:
-- Ask ONE progressive, natural follow-up question centered strictly on "${topic}".
-- If Stage is Part 1, ask a grounded personal/daily-life question.
-- If Stage is Part 2, provide a concise cue-card prompt and 3-4 short bullet points in "cueCardBullets".
-- If Stage is Part 3, ask an abstract, analytical discussion question.
+- Ask ONE progressive, natural IELTS Speaking question centered strictly on "${topic}" and responsive to what the Candidate just said.
+- Part 1: personal habits, frequency, everyday preferences.
+- Part 2: 1-2 minute "Describe..." cue card with 3-4 short bullet prompts in "cueCardBullets".
+- Part 3: abstract, analytical, comparative, societal/future discussion.
+- Full Mock: progress naturally from Part 1 -> Part 2 (cue card) -> Part 3 based on the transcript turn count.
 - Never penalize non-native accents.
 
 Return STRICT valid JSON (no markdown fences):
 {
   "examinerQuestion": "1-3 natural sentences ending with a clear question.",
-  "nextPart": "Part 1" | "Part 2" | "Part 3" | "Free Practice",
+  "nextPart": "Part 1" | "Part 2" | "Part 3" | "Full Mock" | "Free Practice",
   "cueCardBullets": ["optional bullet 1", "optional bullet 2"]
 }`;
 }
 
 function buildEvaluatePrompt(
   topic: string,
-  history: { role: "examiner" | "user"; text: string }[]
+  history: { role: "examiner" | "user"; text: string }[],
+  topicSetId?: string
 ): string {
+  const curated = findTopicSet(topicSetId, topic);
   const transcript = history
     .map((m) => `${m.role === "examiner" ? "Examiner" : "Candidate"}: ${m.text}`)
     .join("\n");
 
-  return `You are an encouraging IELTS Speaking Examiner & Coach.
-Topic / Scenario: "${topic}"
+  const vocabHint = curated
+    ? `\nSuggested Topic Collocations: ${curated.vocabularyBank
+        .map((v) => v.term)
+        .join(", ")}`
+    : "";
+
+  return `You are an authentic, fair IELTS Speaking Examiner grading a candidate's responses.
+Topic / Scenario: "${topic}"${vocabHint}
 Transcript:
 ${transcript}
 
-Evaluate the Candidate's responses across the 4 IELTS criteria. Be supportive, specific, and practical.
+Score across the 4 official IELTS criteria:
+1. Fluency & Coherence (FC)
+2. Lexical Resource (LR)
+3. Grammatical Range & Accuracy (GRA)
+4. Pronunciation (P) — explicitly note in "pronunciationNote" that pronunciation/intonation is estimated from text/transcript phrasing.
+
 Return STRICT valid JSON (no markdown fences):
 {
   "overallBand": <number between 4.5 and 9.0 in 0.5 increments>,
   "criteria": [
-    { "criterion": "Fluency & Coherence", "band": <number>, "feedback": "1-2 actionable sentences" },
-    { "criterion": "Lexical Resource", "band": <number>, "feedback": "1-2 actionable sentences" },
-    { "criterion": "Grammatical Range & Accuracy", "band": <number>, "feedback": "1-2 actionable sentences" },
-    { "criterion": "Pronunciation & Pragmatic Naturalness", "band": <number>, "feedback": "1-2 actionable sentences" }
+    { "criterion": "Fluency & Coherence (FC)", "band": <number>, "feedback": "1-2 actionable sentences" },
+    { "criterion": "Lexical Resource (LR)", "band": <number>, "feedback": "1-2 actionable sentences" },
+    { "criterion": "Grammatical Range & Accuracy (GRA)", "band": <number>, "feedback": "1-2 actionable sentences" },
+    { "criterion": "Pronunciation (P)", "band": <number>, "feedback": "1-2 actionable sentences" }
   ],
-  "strengths": ["1-2 short strengths"],
+  "pronunciationNote": "Explicit note that P is estimated from text/transcript.",
+  "strengths": ["1-2 specific strengths"],
+  "errors": [
+    { "original": "exact or summarized slip", "improved": "natural improved version", "reason": "brief reason" }
+  ],
+  "suggestedCollocations": ["collocation 1", "collocation 2"],
   "c1c2Upgrades": [
     { "originalOrTopicIdea": "simple phrase or idea", "upgradedExpression": "C1-C2 collocation or idiom", "meaning": "brief meaning" }
   ],
-  "sampleRewrite": "A natural Band 7.5-8.0 sample response (2-4 sentences) on this topic.",
+  "sampleRewrite": "A natural Band 8.0+ upgraded model response (2-4 sentences) on this topic.",
   "encouragement": "1 warm encouraging sentence."
 }`;
 }
@@ -80,6 +110,7 @@ export async function POST(req: NextRequest) {
     const body = (await req.json()) as IeltsCoachRequestBody;
     const action = body.action === "evaluate" ? "evaluate" : "question";
     const topic = (body.topic ?? "").trim() || "Effective everyday communication";
+    const topicSetId = body.topicSetId;
     const part: IeltsPart = body.part ?? "Part 1";
     const history = Array.isArray(body.history) ? body.history : [];
 
@@ -87,8 +118,8 @@ export async function POST(req: NextRequest) {
     const openaiKey = process.env.OPENAI_API_KEY?.trim();
     const prompt =
       action === "evaluate"
-        ? buildEvaluatePrompt(topic, history)
-        : buildQuestionPrompt(topic, part, history);
+        ? buildEvaluatePrompt(topic, history, topicSetId)
+        : buildQuestionPrompt(topic, part, history, topicSetId);
 
     if (geminiKey) {
       try {
@@ -174,13 +205,12 @@ export async function POST(req: NextRequest) {
       }
     }
 
-    // Reliable local fallback engine
     if (action === "evaluate") {
-      const evaluation = evaluateSpeakingLocally(topic, history);
+      const evaluation = evaluateSpeakingLocally(topic, history, topicSetId);
       return NextResponse.json({ evaluation });
     }
 
-    const turn = generateLocalExaminerTurn(topic, part, history);
+    const turn = generateLocalExaminerTurn(topic, part, history, topicSetId);
     return NextResponse.json({ ...turn, source: "local-engine" });
   } catch {
     return NextResponse.json(

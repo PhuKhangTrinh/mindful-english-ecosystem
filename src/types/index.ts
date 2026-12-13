@@ -3,7 +3,8 @@ export type NavTab =
   | "studio"
   | "flashcards"
   | "quotes"
-  | "tracker";
+  | "tracker"
+  | "vocab-structures";
 
 export type ScenarioId =
   | "group-discussion"
@@ -214,7 +215,12 @@ export interface MindfulEcosystemState {
   speechRate?: 0.85 | 1.0;
 }
 
-export type IeltsPart = "Part 1" | "Part 2" | "Part 3" | "Free Practice";
+export type IeltsPart =
+  | "Part 1"
+  | "Part 2"
+  | "Part 3"
+  | "Full Mock"
+  | "Free Practice";
 
 export interface IeltsExaminerMessage {
   id: string;
@@ -227,18 +233,27 @@ export interface IeltsExaminerMessage {
 
 export interface IeltsCriterionScore {
   criterion:
-    | "Fluency & Coherence"
-    | "Lexical Resource"
-    | "Grammatical Range & Accuracy"
-    | "Pronunciation & Pragmatic Naturalness";
+    | "Fluency & Coherence (FC)"
+    | "Lexical Resource (LR)"
+    | "Grammatical Range & Accuracy (GRA)"
+    | "Pronunciation (P)";
   band: number;
   feedback: string;
+}
+
+export interface IeltsErrorPinpoint {
+  original: string;
+  improved: string;
+  reason: string;
 }
 
 export interface IeltsEvaluation {
   overallBand: number;
   criteria: IeltsCriterionScore[];
+  pronunciationNote?: string;
   strengths: string[];
+  errors?: IeltsErrorPinpoint[];
+  suggestedCollocations?: string[];
   c1c2Upgrades: {
     originalOrTopicIdea: string;
     upgradedExpression: string;
@@ -247,4 +262,40 @@ export interface IeltsEvaluation {
   sampleRewrite: string;
   encouragement: string;
   source: "gemini" | "openai" | "local-engine";
+}
+
+export interface IeltsVocabItem {
+  id: string;
+  term: string;
+  type: "Collocation" | "Phrasal Verb" | "Idiom" | "Topic Vocab";
+  meaning: string;
+  example: string;
+}
+
+export interface IeltsStructureItem {
+  id: string;
+  pattern: string;
+  category:
+    | "Contrast"
+    | "Cause-Effect"
+    | "Hypothetical"
+    | "Inversion"
+    | "Complex";
+  meaning: string;
+  example: string;
+}
+
+export interface IeltsSpeakingTopicSet {
+  id: string;
+  topic: string;
+  sourceTag: string;
+  summary: string;
+  part1Questions: string[];
+  part2CueCard: {
+    prompt: string;
+    bullets: string[];
+  };
+  part3Questions: string[];
+  vocabularyBank: IeltsVocabItem[];
+  structuresBank: IeltsStructureItem[];
 }

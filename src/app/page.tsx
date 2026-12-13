@@ -8,6 +8,7 @@ import MindfulTalkStudio from "@/components/MindfulTalkStudio";
 import CulturalFlashcards from "@/components/CulturalFlashcards";
 import InspirationalQuotes from "@/components/InspirationalQuotes";
 import ConfidenceTracker from "@/components/ConfidenceTracker";
+import VocabularyStructuresLibrary from "@/components/VocabularyStructuresLibrary";
 import {
   DEFAULT_ECOSYSTEM_STATE,
   exportStateAsJson,
@@ -19,6 +20,7 @@ import {
   AccentPresetId,
   ConfidenceLogEntry,
   CustomFlashcard,
+  IeltsSpeakingTopicSet,
   MindfulEcosystemState,
   NavTab,
   ScenarioId,
@@ -36,6 +38,8 @@ export default function HomePage() {
   const [coachIncomingText, setCoachIncomingText] = useState<string | null>(
     null
   );
+  const [examinerTopicSet, setExaminerTopicSet] =
+    useState<IeltsSpeakingTopicSet | null>(null);
   const [toast, setToast] = useState<string | null>(null);
 
   useEffect(() => {
@@ -330,9 +334,15 @@ export default function HomePage() {
       {activeTab === "quotes" && (
         <InspirationalQuotes
           favoriteQuoteIds={state.favoriteQuoteIds ?? []}
+          decks={state.customDecks ?? []}
+          initialTopicSet={examinerTopicSet}
+          onClearInitialTopicSet={() => setExaminerTopicSet(null)}
           accentId={state.selectedAccentId ?? "us-warm"}
           speechRate={state.speechRate ?? 1.0}
           onToggleFavorite={handleToggleFavoriteQuote}
+          onSaveToFlashcards={handleAddCustomCard}
+          onAddDeck={handleAddDeck}
+          onOpenVocabLibrary={() => setActiveTab("vocab-structures")}
         />
       )}
 
@@ -343,6 +353,20 @@ export default function HomePage() {
           masteredFlashcardsCount={state.masteredFlashcardIds.length}
           pauseSessionsCompleted={state.pauseSessionsCompleted}
           onAddLog={handleAddConfidenceLog}
+        />
+      )}
+
+      {activeTab === "vocab-structures" && (
+        <VocabularyStructuresLibrary
+          decks={state.customDecks ?? []}
+          accentId={state.selectedAccentId ?? "us-warm"}
+          speechRate={state.speechRate ?? 1.0}
+          onAddDeck={handleAddDeck}
+          onSaveToFlashcards={handleAddCustomCard}
+          onPracticeTopicInExaminer={(topicSet) => {
+            setExaminerTopicSet(topicSet);
+            setActiveTab("quotes");
+          }}
         />
       )}
     </NavigationShell>
