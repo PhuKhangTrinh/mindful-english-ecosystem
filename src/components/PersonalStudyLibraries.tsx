@@ -34,6 +34,8 @@ interface PersonalStudyLibrariesProps {
   cards: CustomFlashcard[];
   draftPrefill?: FlashcardDraftPrefill | null;
   onClearDraftPrefill?: () => void;
+  collectedBatchItems?: FlashcardDraftPrefill[];
+  onConsumeCollectedBatch?: () => void;
   accentId?: AccentPresetId;
   speechRate?: 0.85 | 1.0;
   onAddDeck: (deck: Omit<StudyDeck, "id" | "createdAt">) => StudyDeck;
@@ -76,6 +78,8 @@ export default function PersonalStudyLibraries({
   cards,
   draftPrefill = null,
   onClearDraftPrefill,
+  collectedBatchItems = [],
+  onConsumeCollectedBatch,
   accentId = "us-warm",
   speechRate = 1.0,
   onAddDeck,
@@ -129,6 +133,29 @@ export default function PersonalStudyLibraries({
   const [batchConfirmation, setBatchConfirmation] = useState<string | null>(
     null
   );
+
+  useEffect(() => {
+    if (collectedBatchItems.length > 0) {
+      setBatchQueue((prev) => {
+        const existingFronts = new Set(prev.map((p) => p.front.toLowerCase()));
+        const additions: BatchDraftCard[] = collectedBatchItems
+          .filter((item) => !existingFronts.has(item.front.toLowerCase()))
+          .map((item, idx) => ({
+            tempId: `collected-${Date.now()}-${idx}`,
+            front: item.front,
+            ipa: item.ipa,
+            back: item.back,
+            wordFormation: item.wordFormation,
+            exampleOrNote: item.exampleOrNote,
+            registerOrCategory: item.registerOrCategory ?? "Everyday Vocabulary",
+          }));
+        return [...prev, ...additions];
+      });
+      setEditingCardId(null);
+      setShowCardForm(true);
+      onConsumeCollectedBatch?.();
+    }
+  }, [collectedBatchItems, onConsumeCollectedBatch]);
 
   useEffect(() => {
     if (draftPrefill) {

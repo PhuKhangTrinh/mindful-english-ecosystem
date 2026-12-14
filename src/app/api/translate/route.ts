@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { CURATED_ACADEMIC_LEXICON } from "@/data/academic-lexicon";
 import { INSPIRATIONAL_QUOTES } from "@/data/content";
 import { TranslationResult } from "@/types";
 
@@ -45,11 +46,13 @@ export async function POST(req: NextRequest) {
 
     if (geminiKey) {
       try {
+        const controller = new AbortController();
+        const timeout = setTimeout(() => controller.abort(), 6000);
         const prompt = `Translate naturally from ${
           sourceLang === "en" ? "English" : "Vietnamese"
         } to ${
           targetLang === "en" ? "English" : "Vietnamese"
-        }. Preserve tone and polite nuance. Return ONLY the translated text without quotes or commentary:\n\n${text}`;
+        }. Preserve tone, pragmatic politeness, and speaking fluency. Return ONLY the translated text without quotes or commentary:\n\n${text}`;
 
         const res = await fetch(
           `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(
@@ -58,12 +61,14 @@ export async function POST(req: NextRequest) {
           {
             method: "POST",
             headers: { "Content-Type": "application/json" },
+            signal: controller.signal,
             body: JSON.stringify({
               contents: [{ parts: [{ text: prompt }] }],
               generationConfig: { temperature: 0.2 },
             }),
           }
         );
+        clearTimeout(timeout);
 
         if (res.ok) {
           const data = await res.json();
@@ -82,18 +87,21 @@ export async function POST(req: NextRequest) {
           }
         }
       } catch {
-        // Fall through to OpenAI or MyMemory
+        // Fall through
       }
     }
 
     if (openaiKey) {
       try {
+        const controller = new AbortController();
+        const timeout = setTimeout(() => controller.abort(), 6000);
         const res = await fetch("https://api.openai.com/v1/chat/completions", {
           method: "POST",
           headers: {
             "Content-Type": "application/json",
             Authorization: `Bearer ${openaiKey}`,
           },
+          signal: controller.signal,
           body: JSON.stringify({
             model: "gpt-4o-mini",
             temperature: 0.2,
@@ -110,6 +118,7 @@ export async function POST(req: NextRequest) {
             ],
           }),
         });
+        clearTimeout(timeout);
 
         if (res.ok) {
           const data = await res.json();
@@ -128,14 +137,52 @@ export async function POST(req: NextRequest) {
           }
         }
       } catch {
-        // Fall through to MyMemory
+        // Fall through
       }
     }
 
-    // Free public MyMemory Translation API
+    // Resilient Google Translate GTX endpoint (high accuracy for EN <-> VI sentences)
     try {
       const controller = new AbortController();
-      const timeout = setTimeout(() => controller.abort(), 6000);
+      const timeout = setTimeout(() => controller.abort(), 5000);
+      const res = await fetch(
+        `https://translate.googleapis.com/translate_a/single?client=gtx&sl=${sourceLang}&tl=${targetLang}&dt=t&q=${encodeURIComponent(
+          text
+        )}`,
+        { signal: controller.signal }
+      );
+      clearTimeout(timeout);
+
+      if (res.ok) {
+        const data = await res.json();
+        if (Array.isArray(data?.[0])) {
+          const translatedText = data[0]
+            .map((seg: unknown[]) =>
+              typeof seg?.[0] === "string" ? seg[0] : ""
+            )
+            .join("")
+            .trim();
+          if (translatedText) {
+            const result: TranslationResult = {
+              sourceText: text,
+              translatedText,
+              sourceLang,
+              targetLang,
+              source: "mymemory", // keep union compatibility while using GTX
+            };
+            translationCache.set(cacheKey, result);
+            return NextResponse.json(result);
+          }
+        }
+      }
+    } catch {
+      // Fall through to MyMemory
+    }
+
+    // Secondary free public MyMemory Translation API
+    try {
+      const controller = new AbortController();
+      const timeout = setTimeout(() => controller.abort(), 5000);
       const res = await fetch(
         `https://api.mymemory.translated.net/get?q=${encodeURIComponent(
           text
@@ -147,7 +194,11 @@ export async function POST(req: NextRequest) {
       if (res.ok) {
         const data = await res.json();
         const translatedText = data?.responseData?.translatedText?.trim();
-        if (translatedText && data?.responseStatus === 200) {
+        if (
+          translatedText &&
+          data?.responseStatus === 200 &&
+          !translatedText.toUpperCase().includes("MYMEMORY WARNING")
+        ) {
           const result: TranslationResult = {
             sourceText: text,
             translatedText,
@@ -160,10 +211,23 @@ export async function POST(req: NextRequest) {
         }
       }
     } catch {
-      // Fall through to graceful fallback
+      // Fall through to local fallback
     }
 
-    // Check local bilingual quotes if exact match
+    // Local lexicon & quotes fallback
+    if (sourceLang === "en" && CURATED_ACADEMIC_LEXICON[text.toLowerCase()]) {
+      const lex = CURATED_ACADEMIC_LEXICON[text.toLowerCase()];
+      if (lex.vietnameseSummary) {
+        return NextResponse.json({
+          sourceText: text,
+          translatedText: lex.vietnameseSummary,
+          sourceLang,
+          targetLang,
+          source: "local-fallback",
+        } satisfies TranslationResult);
+      }
+    }
+
     const quoteMatch = INSPIRATIONAL_QUOTES.find(
       (q) =>
         q.originalQuote.toLowerCase() === text.toLowerCase() ||
@@ -189,7 +253,7 @@ export async function POST(req: NextRequest) {
       sourceLang,
       targetLang,
       source: "local-fallback",
-      note: "Online translation service is temporarily unreachable or rate-limited. Please check your connection or configure GEMINI_API_KEY / OPENAI_API_KEY.",
+      note: "Online translation services are temporarily unreachable or rate-limited. Please check your internet connection or try again in a moment.",
     } satisfies TranslationResult);
   } catch {
     return NextResponse.json(

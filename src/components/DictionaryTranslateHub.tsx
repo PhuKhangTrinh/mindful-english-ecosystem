@@ -33,8 +33,11 @@ interface DictionaryTranslateHubProps {
   speechRate?: 0.85 | 1.0;
   initialQuery?: string | null;
   isDrawer?: boolean;
+  collectedCount?: number;
   onCloseDrawer?: () => void;
   onSendToFlashcardDraft: (draft: FlashcardDraftPrefill) => void;
+  onCollectToBatch?: (draft: FlashcardDraftPrefill) => void;
+  onOpenBatchQueue?: () => void;
   onLightStudyActivity?: () => void;
 }
 
@@ -46,7 +49,7 @@ const SAMPLE_WORDS = [
   "breathtaking scenery",
 ];
 
-const DICT_CACHE_KEY = "mindful_dict_cache_v2";
+const DICT_CACHE_KEY = "mindful_dict_cache_v3";
 
 function readClientDictCache(word: string): DictionaryLookupResult | null {
   if (typeof window === "undefined") return null;
@@ -87,8 +90,11 @@ export default function DictionaryTranslateHub({
   speechRate = 1.0,
   initialQuery = null,
   isDrawer = false,
+  collectedCount = 0,
   onCloseDrawer,
   onSendToFlashcardDraft,
+  onCollectToBatch,
+  onOpenBatchQueue,
   onLightStudyActivity,
 }: DictionaryTranslateHubProps) {
   // Dictionary state
@@ -249,7 +255,9 @@ export default function DictionaryTranslateHub({
     }
   };
 
-  const handleSendDictToFlashcard = (result: DictionaryLookupResult) => {
+  const buildDictDraft = (
+    result: DictionaryLookupResult
+  ): FlashcardDraftPrefill => {
     const firstMeaning = result.meanings[0];
     const firstDef = firstMeaning?.definitions[0];
     const viMeaning =
@@ -266,14 +274,18 @@ export default function DictionaryTranslateHub({
       result.wordFormationHint ||
       (parts.length > 0 ? parts.join(" / ") : undefined);
 
-    onSendToFlashcardDraft({
+    return {
       front: result.word,
       ipa: result.ukPhonetic || result.usPhonetic || result.phonetic,
       back: combinedMeaning,
       wordFormation,
       exampleOrNote: firstDef?.example,
       registerOrCategory: "Everyday Vocabulary",
-    });
+    };
+  };
+
+  const handleSendDictToFlashcard = (result: DictionaryLookupResult) => {
+    onSendToFlashcardDraft(buildDictDraft(result));
   };
 
   const handleSendTranslationToFlashcard = (result: TranslationResult) => {
@@ -299,6 +311,16 @@ export default function DictionaryTranslateHub({
         </div>
 
         <div className="flex items-center gap-2">
+          {collectedCount > 0 && onOpenBatchQueue && (
+            <button
+              type="button"
+              onClick={onOpenBatchQueue}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-amber-600 text-white text-xs font-semibold hover:bg-amber-700 transition"
+            >
+              <PlusCircle className="w-3.5 h-3.5" />
+              Save Collected ({collectedCount})
+            </button>
+          )}
           <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-white border border-sage-200 text-slate-700 text-xs font-medium">
             <Globe className="w-3.5 h-3.5 text-sage-600" />
             {activeAccent.badge}
@@ -489,6 +511,16 @@ export default function DictionaryTranslateHub({
                     <Volume2 className="w-3.5 h-3.5 text-sage-600" />
                     Pronounce
                   </button>
+                  {onCollectToBatch && (
+                    <button
+                      type="button"
+                      onClick={() => onCollectToBatch(buildDictDraft(dictResult))}
+                      className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-sage-600 text-white text-xs font-semibold hover:bg-sage-700"
+                    >
+                      <PlusCircle className="w-3.5 h-3.5" />
+                      + Collect
+                    </button>
+                  )}
                   <button
                     type="button"
                     onClick={() => handleSendDictToFlashcard(dictResult)}

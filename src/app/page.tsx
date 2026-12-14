@@ -47,6 +47,9 @@ export default function HomePage() {
     useState<IeltsSpeakingTopicSet | null>(null);
   const [flashcardDraftPrefill, setFlashcardDraftPrefill] =
     useState<FlashcardDraftPrefill | null>(null);
+  const [collectedVocabQueue, setCollectedVocabQueue] = useState<
+    FlashcardDraftPrefill[]
+  >([]);
   const [quickLookupOpen, setQuickLookupOpen] = useState(false);
   const [quickLookupQuery, setQuickLookupQuery] = useState<string | null>(null);
   const [toast, setToast] = useState<string | null>(null);
@@ -404,6 +407,27 @@ export default function HomePage() {
     showToast(`Sent "${draft.front}" to Flashcard Draft.`);
   };
 
+  const handleCollectVocabToBatch = (draft: FlashcardDraftPrefill) => {
+    setCollectedVocabQueue((prev) => {
+      if (
+        prev.some(
+          (item) => item.front.toLowerCase() === draft.front.toLowerCase()
+        )
+      ) {
+        return prev;
+      }
+      const next = [...prev, draft];
+      showToast(`Collected "${draft.front}" (${next.length} in batch).`);
+      return next;
+    });
+    handleMarkStudyActivity();
+  };
+
+  const handleOpenBatchQueue = () => {
+    setQuickLookupOpen(false);
+    setActiveTab("flashcards");
+  };
+
   const streakSummary = computeStreakSummary(state.studyStreak);
 
   return (
@@ -455,6 +479,7 @@ export default function HomePage() {
           onReflectInConfidenceCoach={handleReflectInConfidenceCoach}
           onOpenHistory={() => setActiveTab("tracker")}
           onQuickLookup={handleOpenQuickLookup}
+          onCollectVocab={handleCollectVocabToBatch}
           onLogMindfulTurn={(turn) => {
             handleMarkStudyActivity();
             handleAppendHistory({
@@ -486,6 +511,8 @@ export default function HomePage() {
           customFlashcards={state.customFlashcards ?? []}
           draftPrefill={flashcardDraftPrefill}
           onClearDraftPrefill={() => setFlashcardDraftPrefill(null)}
+          collectedBatchItems={collectedVocabQueue}
+          onConsumeCollectedBatch={() => setCollectedVocabQueue([])}
           accentId={state.selectedAccentId ?? "us-warm"}
           speechRate={state.speechRate ?? 1.0}
           onToggleMastered={handleToggleMastered}
@@ -520,6 +547,7 @@ export default function HomePage() {
           onOpenVocabLibrary={() => setActiveTab("vocab-structures")}
           onOpenHistory={() => setActiveTab("tracker")}
           onQuickLookup={handleOpenQuickLookup}
+          onCollectVocab={handleCollectVocabToBatch}
           onMarkStudyActivity={handleMarkStudyActivity}
           onLogIeltsSession={handleAppendHistory}
         />
@@ -559,7 +587,10 @@ export default function HomePage() {
         <DictionaryTranslateHub
           accentId={state.selectedAccentId ?? "us-warm"}
           speechRate={state.speechRate ?? 1.0}
+          collectedCount={collectedVocabQueue.length}
           onSendToFlashcardDraft={handleSendToFlashcardDraft}
+          onCollectToBatch={handleCollectVocabToBatch}
+          onOpenBatchQueue={handleOpenBatchQueue}
           onLightStudyActivity={handleMarkStudyActivity}
         />
       )}
@@ -577,8 +608,11 @@ export default function HomePage() {
               speechRate={state.speechRate ?? 1.0}
               initialQuery={quickLookupQuery}
               isDrawer
+              collectedCount={collectedVocabQueue.length}
               onCloseDrawer={() => setQuickLookupOpen(false)}
               onSendToFlashcardDraft={handleSendToFlashcardDraft}
+              onCollectToBatch={handleCollectVocabToBatch}
+              onOpenBatchQueue={handleOpenBatchQueue}
               onLightStudyActivity={handleMarkStudyActivity}
             />
           </div>

@@ -36,6 +36,7 @@ import {
 import {
   AccentPresetId,
   ChatMessage,
+  FlashcardDraftPrefill,
   PolitenessAnalysis,
   ScenarioCategory,
   ScenarioId,
@@ -55,6 +56,7 @@ interface MindfulTalkStudioProps {
   onReflectInConfidenceCoach?: (text: string) => void;
   onOpenHistory?: () => void;
   onQuickLookup?: (term?: string) => void;
+  onCollectVocab?: (draft: FlashcardDraftPrefill) => void;
   onLogMindfulTurn?: (entry: {
     scenarioId: ScenarioId;
     scenarioTitle: string;
@@ -117,6 +119,7 @@ export default function MindfulTalkStudio({
   onReflectInConfidenceCoach,
   onOpenHistory,
   onQuickLookup,
+  onCollectVocab,
   onLogMindfulTurn,
 }: MindfulTalkStudioProps) {
   const scenario =
@@ -910,6 +913,20 @@ export default function MindfulTalkStudio({
                     >
                       Reuse
                     </button>
+                    {onCollectVocab && (
+                      <button
+                        onClick={() =>
+                          onCollectVocab({
+                            front: selectedAnalysis.casualPeerAlternative.phrase,
+                            back: selectedAnalysis.culturalNuance,
+                            registerOrCategory: "Casual",
+                          })
+                        }
+                        className="text-[11px] font-semibold px-2 py-1 rounded-lg bg-sage-50 border border-sage-200 text-sage-800 hover:bg-sage-100"
+                      >
+                        + Collect
+                      </button>
+                    )}
                   </div>
                 </div>
                 <p className="text-sm text-slate-800 leading-relaxed">
@@ -992,6 +1009,20 @@ export default function MindfulTalkStudio({
                     >
                       Reuse
                     </button>
+                    {onCollectVocab && (
+                      <button
+                        onClick={() =>
+                          onCollectVocab({
+                            front: selectedAnalysis.formalTeacherAlternative.phrase,
+                            back: selectedAnalysis.culturalNuance,
+                            registerOrCategory: "Formal-Diplomatic",
+                          })
+                        }
+                        className="text-[11px] font-semibold px-2 py-1 rounded-lg bg-sage-50 border border-sage-200 text-sage-800 hover:bg-sage-100"
+                      >
+                        + Collect
+                      </button>
+                    )}
                   </div>
                 </div>
                 <p className="text-sm text-slate-800 leading-relaxed">

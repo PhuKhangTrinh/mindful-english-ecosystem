@@ -30,6 +30,7 @@ import {
 import {
   AccentPresetId,
   CustomFlashcard,
+  FlashcardDraftPrefill,
   IeltsEvaluation,
   IeltsExaminerMessage,
   IeltsPart,
@@ -56,6 +57,7 @@ interface InspirationalQuotesProps {
   onOpenVocabLibrary?: () => void;
   onOpenHistory?: () => void;
   onQuickLookup?: (term?: string) => void;
+  onCollectVocab?: (draft: FlashcardDraftPrefill) => void;
   onMarkStudyActivity?: () => void;
   onLogIeltsSession?: (
     entry: Omit<StudyHistoryEntry, "id" | "timestamp">
@@ -124,6 +126,7 @@ export default function InspirationalQuotes({
   onOpenVocabLibrary,
   onOpenHistory,
   onQuickLookup,
+  onCollectVocab,
   onMarkStudyActivity,
   onLogIeltsSession,
 }: InspirationalQuotesProps) {
@@ -974,13 +977,34 @@ export default function InspirationalQuotes({
                       </p>
                       <div className="space-y-1.5">
                         {evaluation.c1c2Upgrades.map((up, i) => (
-                          <div key={i} className="text-xs text-slate-700">
-                            <span className="font-semibold text-sage-800">
-                              “{up.upgradedExpression}”
-                            </span>{" "}
-                            <span className="text-slate-500">
-                              ({up.meaning})
-                            </span>
+                          <div
+                            key={i}
+                            className="flex flex-wrap items-center justify-between gap-2 text-xs text-slate-700"
+                          >
+                            <div>
+                              <span className="font-semibold text-sage-800">
+                                “{up.upgradedExpression}”
+                              </span>{" "}
+                              <span className="text-slate-500">
+                                ({up.meaning})
+                              </span>
+                            </div>
+                            {onCollectVocab && (
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  onCollectVocab({
+                                    front: up.upgradedExpression,
+                                    back: up.meaning,
+                                    exampleOrNote: `IELTS Topic: ${activeTopic}`,
+                                    registerOrCategory: "IELTS / Academic",
+                                  })
+                                }
+                                className="px-2 py-0.5 rounded-lg bg-sage-50 border border-sage-200 text-[11px] font-semibold text-sage-700 hover:bg-sage-100 shrink-0"
+                              >
+                                + Collect
+                              </button>
+                            )}
                           </div>
                         ))}
                       </div>

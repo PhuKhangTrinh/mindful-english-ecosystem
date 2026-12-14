@@ -39,6 +39,8 @@ interface CulturalFlashcardsProps {
   customFlashcards: CustomFlashcard[];
   draftPrefill?: FlashcardDraftPrefill | null;
   onClearDraftPrefill?: () => void;
+  collectedBatchItems?: FlashcardDraftPrefill[];
+  onConsumeCollectedBatch?: () => void;
   accentId?: AccentPresetId;
   speechRate?: 0.85 | 1.0;
   onToggleMastered: (id: string) => void;
@@ -93,6 +95,8 @@ export default function CulturalFlashcards({
   customFlashcards,
   draftPrefill = null,
   onClearDraftPrefill,
+  collectedBatchItems = [],
+  onConsumeCollectedBatch,
   accentId = "us-warm",
   speechRate = 1.0,
   onToggleMastered,
@@ -107,14 +111,14 @@ export default function CulturalFlashcards({
   onPracticeInStudio,
 }: CulturalFlashcardsProps) {
   const [studyMode, setStudyMode] = useState<"built-in" | "personal">(
-    draftPrefill ? "personal" : "built-in"
+    draftPrefill || collectedBatchItems.length > 0 ? "personal" : "built-in"
   );
 
   useEffect(() => {
-    if (draftPrefill) {
+    if (draftPrefill || collectedBatchItems.length > 0) {
       setStudyMode("personal");
     }
-  }, [draftPrefill]);
+  }, [draftPrefill, collectedBatchItems]);
   const [category, setCategory] = useState<"All" | FlashcardCategory>("All");
   const [registerFilter, setRegisterFilter] = useState<
     "All" | PolitenessRegister
@@ -225,6 +229,8 @@ export default function CulturalFlashcards({
           cards={customFlashcards}
           draftPrefill={draftPrefill}
           onClearDraftPrefill={onClearDraftPrefill}
+          collectedBatchItems={collectedBatchItems}
+          onConsumeCollectedBatch={onConsumeCollectedBatch}
           accentId={accentId}
           speechRate={speechRate}
           onAddDeck={onAddDeck}
