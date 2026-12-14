@@ -46,7 +46,7 @@ const SAMPLE_WORDS = [
   "breathtaking scenery",
 ];
 
-const DICT_CACHE_KEY = "mindful_dict_cache_v1";
+const DICT_CACHE_KEY = "mindful_dict_cache_v2";
 
 function readClientDictCache(word: string): DictionaryLookupResult | null {
   if (typeof window === "undefined") return null;
@@ -268,7 +268,7 @@ export default function DictionaryTranslateHub({
 
     onSendToFlashcardDraft({
       front: result.word,
-      ipa: result.phonetic,
+      ipa: result.ukPhonetic || result.usPhonetic || result.phonetic,
       back: combinedMeaning,
       wordFormation,
       exampleOrNote: firstDef?.example,
@@ -429,20 +429,44 @@ export default function DictionaryTranslateHub({
             </div>
           )}
 
-          {dictResult && (
+          {dictResult &&
+            (dictResult.found === false || dictResult.meanings.length === 0 ? (
+              <div className="rounded-2xl bg-amber-50/80 border border-amber-200 p-4 space-y-2">
+                <div className="flex items-center gap-2 text-sm font-bold text-amber-900">
+                  <AlertCircle className="w-4 h-4 text-amber-700 shrink-0" />
+                  <span>Not found in dictionary</span>
+                </div>
+                <p className="text-xs text-amber-800 leading-relaxed">
+                  {dictResult.fallbackNote ??
+                    `No verified dictionary entry was found for "${dictResult.word}". Check the spelling or use the EN ↔ VI Translator on the right.`}
+                </p>
+              </div>
+            ) : (
             <div className="rounded-2xl bg-ivory-100/80 border border-sage-200 p-4 space-y-4">
               {/* Headword + IPA + Vietnamese Summary + Audio + Send to Flashcard */}
               <div className="flex flex-wrap items-start justify-between gap-3 border-b border-sage-200/70 pb-3">
                 <div className="space-y-1">
-                  <div className="flex flex-wrap items-baseline gap-2.5">
+                  <div className="flex flex-wrap items-baseline gap-2">
                     <h4 className="text-xl font-bold text-slate-900">
                       {dictResult.word}
                     </h4>
-                    {dictResult.phonetic && (
-                      <span className="text-sm font-mono text-sage-700 bg-white px-2 py-0.5 rounded-lg border border-sage-200">
-                        {dictResult.phonetic}
+                    {dictResult.ukPhonetic && (
+                      <span className="text-xs font-mono text-sage-700 bg-white px-2 py-0.5 rounded-lg border border-sage-200">
+                        UK {dictResult.ukPhonetic}
                       </span>
                     )}
+                    {dictResult.usPhonetic && (
+                      <span className="text-xs font-mono text-sage-700 bg-white px-2 py-0.5 rounded-lg border border-sage-200">
+                        US {dictResult.usPhonetic}
+                      </span>
+                    )}
+                    {!dictResult.ukPhonetic &&
+                      !dictResult.usPhonetic &&
+                      dictResult.phonetic && (
+                        <span className="text-sm font-mono text-sage-700 bg-white px-2 py-0.5 rounded-lg border border-sage-200">
+                          {dictResult.phonetic}
+                        </span>
+                      )}
                   </div>
                   {dictResult.vietnameseSummary && (
                     <p className="text-sm font-semibold text-amber-800">
@@ -465,17 +489,14 @@ export default function DictionaryTranslateHub({
                     <Volume2 className="w-3.5 h-3.5 text-sage-600" />
                     Pronounce
                   </button>
-                  {(dictResult.meanings.length > 0 ||
-                    dictResult.vietnameseSummary) && (
-                    <button
-                      type="button"
-                      onClick={() => handleSendDictToFlashcard(dictResult)}
-                      className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl bg-amber-600 text-white text-xs font-semibold hover:bg-amber-700"
-                    >
-                      <PlusCircle className="w-3.5 h-3.5" />
-                      Send to Flashcard Draft
-                    </button>
-                  )}
+                  <button
+                    type="button"
+                    onClick={() => handleSendDictToFlashcard(dictResult)}
+                    className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl bg-amber-600 text-white text-xs font-semibold hover:bg-amber-700"
+                  >
+                    <PlusCircle className="w-3.5 h-3.5" />
+                    Send to Flashcard Draft
+                  </button>
                 </div>
               </div>
 
@@ -533,18 +554,31 @@ export default function DictionaryTranslateHub({
                       {m.partOfSpeech}
                     </span>
 
-                    <ol className="space-y-2.5 list-decimal list-inside text-xs sm:text-sm text-slate-800">
+                    <ol className="space-y-2.5 text-xs sm:text-sm text-slate-800">
                       {m.definitions.map((d, dIdx) => (
-                        <li key={dIdx} className="leading-relaxed">
-                          <span>{d.definition}</span>
+                        <li
+                          key={dIdx}
+                          className="leading-relaxed border-l-2 border-sage-200 pl-3"
+                        >
+                          <div>
+                            <span className="text-[11px] font-bold text-sage-700 mr-1.5">
+                              Sense {dIdx + 1}:
+                            </span>
+                            <span>{d.definition}</span>
+                          </div>
                           {d.vietnameseDefinition && (
-                            <p className="text-xs font-medium text-amber-800 ml-4 mt-0.5">
+                            <p className="text-xs font-medium text-amber-800 mt-0.5">
                               VN: {d.vietnameseDefinition}
                             </p>
                           )}
                           {d.example && (
-                            <p className="text-xs text-slate-500 italic ml-4 mt-0.5">
+                            <p className="text-xs text-slate-600 italic mt-0.5">
                               Example: “{d.example}”
+                            </p>
+                          )}
+                          {d.vietnameseExample && (
+                            <p className="text-[11px] text-slate-500 mt-0.5">
+                              VN (ví dụ): {d.vietnameseExample}
                             </p>
                           )}
                         </li>
@@ -590,7 +624,7 @@ export default function DictionaryTranslateHub({
                 ))}
               </div>
             </div>
-          )}
+            ))}
         </section>
 
         {/* RIGHT PANEL: Bidirectional EN <-> VI Translation */}

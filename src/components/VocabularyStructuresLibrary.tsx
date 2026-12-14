@@ -16,11 +16,14 @@ import {
 } from "lucide-react";
 import { ACCENT_PRESETS } from "@/data/content";
 import { IELTS_SPEAKING_SETS } from "@/data/ielts-speaking-sets";
+import { IELTS_SPEAKING_TEMPLATES } from "@/data/ielts-speaking-templates";
 import { speakText } from "@/lib/speech";
 import {
   AccentPresetId,
   CustomFlashcard,
+  IeltsSpeakingTemplateEntry,
   IeltsSpeakingTopicSet,
+  SpeakingStructureFunction,
   StudyDeck,
 } from "@/types";
 
@@ -37,6 +40,18 @@ interface VocabularyStructuresLibraryProps {
 }
 
 const TOPICS_PER_PAGE = 4;
+const TEMPLATES_PER_PAGE = 4;
+
+const TEMPLATE_FUNCTIONS: ("All" | SpeakingStructureFunction)[] = [
+  "All",
+  "Opening & Hedging",
+  "Depends & Conditionals",
+  "Linking & Pointing",
+  "Contrast & Concession",
+  "Overall, Specifics & Reasons",
+  "Liking & Disliking",
+  "Ending & Wrapping Up",
+];
 
 export default function VocabularyStructuresLibrary({
   decks,
@@ -49,10 +64,14 @@ export default function VocabularyStructuresLibrary({
 }: VocabularyStructuresLibraryProps) {
   const [selectedTopicId, setSelectedTopicId] = useState<string>("all");
   const [itemKindFilter, setItemKindFilter] = useState<
-    "all" | "vocab" | "structures"
+    "all" | "vocab" | "structures" | "templates"
   >("all");
+  const [functionFilter, setFunctionFilter] = useState<
+    "All" | SpeakingStructureFunction
+  >("All");
   const [searchQuery, setSearchQuery] = useState("");
   const [currentPage, setCurrentPage] = useState(1);
+  const [templatePage, setTemplatePage] = useState(1);
   const [targetDeckId, setTargetDeckId] = useState<string>(
     decks[0]?.id ?? ""
   );
@@ -115,7 +134,47 @@ export default function VocabularyStructuresLibrary({
     setSavedItemIds((prev) => [...prev, item.id]);
   };
 
+  const handleSaveTemplate = (tpl: IeltsSpeakingTemplateEntry) => {
+    const deckId = ensureTargetDeckId();
+    onSaveToFlashcards({
+      deckId,
+      front: tpl.patterns[0] ?? tpl.title,
+      back: tpl.vietnameseExplanation,
+      exampleOrNote: `${tpl.sampleQuestion} → ${tpl.sampleAnswer}`,
+      registerOrCategory: tpl.functionCategory,
+    });
+    setSavedItemIds((prev) => [...prev, tpl.id]);
+  };
+
+  const filteredTemplates = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
+    return IELTS_SPEAKING_TEMPLATES.filter((tpl) => {
+      const fnOk =
+        functionFilter === "All" || tpl.functionCategory === functionFilter;
+      const searchOk =
+        !q ||
+        tpl.title.toLowerCase().includes(q) ||
+        tpl.functionCategory.toLowerCase().includes(q) ||
+        tpl.vietnameseExplanation.toLowerCase().includes(q) ||
+        tpl.sampleQuestion.toLowerCase().includes(q) ||
+        tpl.sampleAnswer.toLowerCase().includes(q) ||
+        tpl.patterns.some((p) => p.toLowerCase().includes(q));
+      return fnOk && searchOk;
+    });
+  }, [functionFilter, searchQuery]);
+
+  const totalTemplatePages = Math.max(
+    1,
+    Math.ceil(filteredTemplates.length / TEMPLATES_PER_PAGE)
+  );
+  const safeTemplatePage = Math.min(templatePage, totalTemplatePages);
+  const paginatedTemplates = filteredTemplates.slice(
+    (safeTemplatePage - 1) * TEMPLATES_PER_PAGE,
+    safeTemplatePage * TEMPLATES_PER_PAGE
+  );
+
   const filteredSets = useMemo(() => {
+    if (itemKindFilter === "templates") return [];
     const q = searchQuery.trim().toLowerCase();
     return IELTS_SPEAKING_SETS.filter(
       (s) => selectedTopicId === "all" || s.id === selectedTopicId
@@ -193,7 +252,7 @@ export default function VocabularyStructuresLibrary({
             </button>
           )}
           <span className="px-3 py-1.5 rounded-full bg-sage-100 text-sage-800 text-xs font-semibold">
-            {filteredSets.length} {filteredSets.length === 1 ? "topic" : "topics"} • {totalVocabCount} Vocab • {totalStructureCount} Structures
+            {filteredSets.length} {filteredSets.length === 1 ? "topic" : "topics"} • {totalVocabCount} Vocab • {totalStructureCount} Structures • {filteredTemplates.length} Templates
           </span>
         </div>
       </div>
@@ -214,6 +273,7 @@ export default function VocabularyStructuresLibrary({
                 onChange={(e) => {
                   setSearchQuery(e.target.value);
                   setCurrentPage(1);
+                  setTemplatePage(1);
                 }}
                 placeholder="Search topic (e.g. Holiday), term, or structure..."
                 className="w-full rounded-xl border border-sage-200 bg-ivory-100 pl-9 pr-9 py-2 text-xs sm:text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-sage-400"
@@ -224,6 +284,7 @@ export default function VocabularyStructuresLibrary({
                   onClick={() => {
                     setSearchQuery("");
                     setCurrentPage(1);
+                    setTemplatePage(1);
                   }}
                   className="absolute right-2.5 top-1/2 -translate-y-1/2 p-1 rounded-md text-slate-400 hover:text-slate-700 hover:bg-white"
                   aria-label="Clear search"
@@ -286,6 +347,10 @@ export default function VocabularyStructuresLibrary({
               { id: "all", label: "All Items" },
               { id: "vocab", label: "Vocabulary Bank" },
               { id: "structures", label: "Sentence Structures" },
+              {
+                id: "templates",
+                label: `Speaking Templates & Patterns (${IELTS_SPEAKING_TEMPLATES.length})`,
+              },
             ] as const
           ).map((k) => (
             <button
@@ -293,6 +358,7 @@ export default function VocabularyStructuresLibrary({
               onClick={() => {
                 setItemKindFilter(k.id);
                 setCurrentPage(1);
+                setTemplatePage(1);
               }}
               className={`px-3.5 py-1.5 rounded-xl text-xs font-semibold border transition ${
                 itemKindFilter === k.id
@@ -304,10 +370,201 @@ export default function VocabularyStructuresLibrary({
             </button>
           ))}
         </div>
+
+        {/* Function Filter Pills for Speaking Templates */}
+        {(itemKindFilter === "templates" || itemKindFilter === "all") && (
+          <div className="flex flex-wrap gap-1.5 pt-1 border-t border-sage-100">
+            {TEMPLATE_FUNCTIONS.map((fn) => (
+              <button
+                key={fn}
+                onClick={() => {
+                  setFunctionFilter(fn);
+                  setTemplatePage(1);
+                }}
+                className={`px-2.5 py-1 rounded-lg text-[11px] font-medium border transition ${
+                  functionFilter === fn
+                    ? "bg-amber-600 text-white border-amber-600"
+                    : "bg-white text-slate-600 border-sage-200 hover:bg-amber-50"
+                }`}
+              >
+                {fn === "All" ? "All Template Functions" : fn}
+              </button>
+            ))}
+          </div>
+        )}
       </div>
 
+      {/* Speaking Templates & Model Answer Patterns Section */}
+      {(itemKindFilter === "templates" || itemKindFilter === "all") &&
+        filteredTemplates.length > 0 && (
+          <section className="space-y-4">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <h3 className="text-base sm:text-lg font-bold text-slate-900">
+                  IELTS Speaking Templates &amp; Functional Patterns ({filteredTemplates.length})
+                </h3>
+                <p className="text-xs text-slate-600">
+                  Opening hedges, &ldquo;it depends&rdquo; conditionals, linking/pointing phrases, liking/disliking alternatives &amp; wrap-ups.
+                </p>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 gap-4">
+              {paginatedTemplates.map((tpl) => {
+                const isSaved = savedItemIds.includes(tpl.id);
+                const linkedSet = IELTS_SPEAKING_SETS.find(
+                  (s) => s.id === tpl.linkedTopicId
+                );
+                return (
+                  <article
+                    key={tpl.id}
+                    className="bg-white rounded-2xl border border-sage-200 shadow-calm p-5 space-y-3.5"
+                  >
+                    <div className="flex flex-wrap items-center justify-between gap-2 border-b border-sage-100 pb-3">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span className="text-[11px] font-semibold px-2.5 py-0.5 rounded-full bg-amber-50 text-amber-800 border border-amber-200">
+                          {tpl.functionCategory}
+                        </span>
+                        <h4 className="text-sm sm:text-base font-bold text-slate-900">
+                          {tpl.title}
+                        </h4>
+                      </div>
+
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        <button
+                          onClick={() => handleSaveTemplate(tpl)}
+                          className={`inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-[11px] font-semibold border transition ${
+                            isSaved
+                              ? "bg-sage-600 text-white border-sage-600"
+                              : "bg-white text-sage-700 border-sage-200 hover:bg-sage-50"
+                          }`}
+                        >
+                          {isSaved ? (
+                            <>
+                              <Check className="w-3 h-3" />
+                              Saved to Deck
+                            </>
+                          ) : (
+                            <>
+                              <BookmarkPlus className="w-3 h-3" />
+                              Save to Deck
+                            </>
+                          )}
+                        </button>
+
+                        {linkedSet && (
+                          <button
+                            onClick={() => onPracticeTopicInExaminer(linkedSet)}
+                            className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-sage-600 text-white text-[11px] font-semibold hover:bg-sage-700"
+                          >
+                            <GraduationCap className="w-3.5 h-3.5" />
+                            Practice ({linkedSet.topic})
+                          </button>
+                        )}
+                      </div>
+                    </div>
+
+                    {/* Template Pattern Pills */}
+                    <div className="flex flex-wrap gap-1.5">
+                      {tpl.patterns.map((p, idx) => (
+                        <button
+                          key={idx}
+                          type="button"
+                          onClick={() => speakWithAccent(p)}
+                          title="Click to hear pronunciation"
+                          className="text-left text-xs px-2.5 py-1 rounded-lg bg-ivory-100 border border-sage-200 text-slate-800 hover:bg-sage-50 transition"
+                        >
+                          {p}
+                        </button>
+                      ))}
+                    </div>
+
+                    {/* Vietnamese Explanation */}
+                    <p className="text-xs text-amber-900 bg-amber-50/70 border border-amber-200/70 rounded-xl px-3.5 py-2">
+                      <strong>Giải thích:</strong> {tpl.vietnameseExplanation}
+                    </p>
+
+                    {/* Realistic Model Answer */}
+                    <div className="bg-sage-50/70 border border-sage-200 rounded-xl p-3.5 space-y-1.5">
+                      <div className="flex items-center justify-between gap-2">
+                        <p className="text-xs font-bold text-slate-800">
+                          Model Q: “{tpl.sampleQuestion}”
+                        </p>
+                        <button
+                          type="button"
+                          onClick={() => speakWithAccent(tpl.sampleAnswer)}
+                          className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-white border border-sage-200 text-[11px] font-medium text-slate-700 hover:bg-sage-50 shrink-0"
+                        >
+                          <Volume2 className="w-3 h-3 text-sage-600" />
+                          Listen
+                        </button>
+                      </div>
+                      <p className="text-xs sm:text-sm text-slate-800 italic leading-relaxed">
+                        “{tpl.sampleAnswer}”
+                      </p>
+                      <p className="text-[11px] text-sage-800">
+                        <strong>Examiner Tip:</strong> {tpl.usageTip}
+                      </p>
+                    </div>
+                  </article>
+                );
+              })}
+            </div>
+
+            {totalTemplatePages > 1 && (
+              <div className="flex flex-wrap items-center justify-between gap-3 bg-white rounded-2xl border border-sage-200 shadow-soft px-4 py-3">
+                <span className="text-xs font-medium text-slate-600">
+                  Templates Page {safeTemplatePage} of {totalTemplatePages}
+                </span>
+
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <button
+                    disabled={safeTemplatePage <= 1}
+                    onClick={() => setTemplatePage((p) => Math.max(1, p - 1))}
+                    className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl bg-ivory-100 border border-sage-200 text-xs font-medium text-slate-700 hover:bg-sage-50 disabled:opacity-40"
+                  >
+                    <ChevronLeft className="w-3.5 h-3.5" />
+                    Previous
+                  </button>
+
+                  {Array.from(
+                    { length: totalTemplatePages },
+                    (_, idx) => idx + 1
+                  ).map((pageNum) => (
+                    <button
+                      key={pageNum}
+                      onClick={() => setTemplatePage(pageNum)}
+                      className={`w-8 h-8 rounded-xl text-xs font-semibold border transition ${
+                        pageNum === safeTemplatePage
+                          ? "bg-amber-600 text-white border-amber-600 shadow-soft"
+                          : "bg-white text-slate-700 border-sage-200 hover:bg-amber-50"
+                      }`}
+                    >
+                      {pageNum}
+                    </button>
+                  ))}
+
+                  <button
+                    disabled={safeTemplatePage >= totalTemplatePages}
+                    onClick={() =>
+                      setTemplatePage((p) =>
+                        Math.min(totalTemplatePages, p + 1)
+                      )
+                    }
+                    className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl bg-ivory-100 border border-sage-200 text-xs font-medium text-slate-700 hover:bg-sage-50 disabled:opacity-40"
+                  >
+                    Next
+                    <ChevronRight className="w-3.5 h-3.5" />
+                  </button>
+                </div>
+              </div>
+            )}
+          </section>
+        )}
+
       {/* Topic Sections */}
-      {filteredSets.length === 0 ? (
+      {itemKindFilter !== "templates" &&
+        (filteredSets.length === 0 ? (
         <div className="bg-white rounded-2xl border border-sage-200 p-8 text-center space-y-1.5">
           <p className="text-sm font-semibold text-slate-800">
             No vocabulary or structures match your search.
@@ -551,7 +808,7 @@ export default function VocabularyStructuresLibrary({
             </div>
           )}
         </div>
-      )}
+      ))}
     </div>
   );
 }

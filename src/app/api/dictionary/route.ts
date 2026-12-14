@@ -2,10 +2,15 @@ import { NextRequest, NextResponse } from "next/server";
 import { PRAGMATIC_PHRASE_BANK } from "@/data/content";
 import { IELTS_SPEAKING_SETS } from "@/data/ielts-speaking-sets";
 import { getWordFormationFamily } from "@/lib/wordFamily";
-import { DictionaryLookupResult, DictionaryMeaning } from "@/types";
+import {
+  DictionaryLookupResult,
+  DictionaryMeaning,
+  WordFormationItem,
+} from "@/types";
 
 const dictionaryCache = new Map<string, DictionaryLookupResult>();
 const viTranslationCache = new Map<string, string>();
+const wordExistsCache = new Map<string, boolean>();
 
 interface FreeDictPhonetic {
   text?: string;
@@ -33,12 +38,58 @@ interface FreeDictEntry {
   meanings?: FreeDictMeaning[];
 }
 
-async function translateToVietnamese(text: string): Promise<string | undefined> {
+async function checkWordExistsInDictionary(word: string): Promise<boolean> {
+  const key = word.trim().toLowerCase();
+  if (!key) return false;
+  if (wordExistsCache.has(key)) {
+    return wordExistsCache.get(key)!;
+  }
+
+  try {
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), 3500);
+    const res = await fetch(
+      `https://api.dictionaryapi.dev/api/v2/entries/en/${encodeURIComponent(
+        key
+      )}`,
+      { signal: controller.signal }
+    );
+    clearTimeout(timeout);
+    const exists = res.ok;
+    wordExistsCache.set(key, exists);
+    return exists;
+  } catch {
+    return false;
+  }
+}
+
+async function verifyWordFormationItems(
+  headword: string,
+  candidates: WordFormationItem[]
+): Promise<WordFormationItem[]> {
+  if (candidates.length === 0) return [];
+  const headLower = headword.toLowerCase();
+
+  const checks = await Promise.all(
+    candidates.map(async (item) => {
+      if (item.word.toLowerCase() === headLower) return item;
+      const exists = await checkWordExistsInDictionary(item.word);
+      return exists ? item : null;
+    })
+  );
+
+  return checks.filter((item): item is WordFormationItem => item !== null);
+}
+
+async function translateToVietnamese(
+  text: string,
+  contextHint?: string
+): Promise<string | undefined> {
   const clean = text.trim();
   if (!clean) return undefined;
 
-  const key = clean.toLowerCase();
-  const cached = viTranslationCache.get(key);
+  const cacheKey = `${contextHint ?? ""}::${clean.toLowerCase()}`;
+  const cached = viTranslationCache.get(cacheKey);
   if (cached) return cached;
 
   const geminiKey = process.env.GEMINI_API_KEY?.trim();
@@ -46,6 +97,10 @@ async function translateToVietnamese(text: string): Promise<string | undefined> 
     try {
       const controller = new AbortController();
       const timeout = setTimeout(() => controller.abort(), 4500);
+      const promptText = contextHint
+        ? `Translate this English dictionary sense into natural, accurate Vietnamese ("dịch sát nghĩa") matching the part of speech and sense (${contextHint}). Return ONLY the Vietnamese translation:\n\n${clean}`
+        : `Translate this English dictionary definition or example sentence into natural, accurate Vietnamese. Return ONLY the Vietnamese translation:\n\n${clean}`;
+
       const res = await fetch(
         `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(
           geminiKey
@@ -55,15 +110,7 @@ async function translateToVietnamese(text: string): Promise<string | undefined> 
           headers: { "Content-Type": "application/json" },
           signal: controller.signal,
           body: JSON.stringify({
-            contents: [
-              {
-                parts: [
-                  {
-                    text: `Translate this concise English word or dictionary definition into natural Vietnamese. Return ONLY the Vietnamese translation:\n\n${clean}`,
-                  },
-                ],
-              },
-            ],
+            contents: [{ parts: [{ text: promptText }] }],
             generationConfig: { temperature: 0.1 },
           }),
         }
@@ -73,7 +120,7 @@ async function translateToVietnamese(text: string): Promise<string | undefined> 
         const data = await res.json();
         const vi = data?.candidates?.[0]?.content?.parts?.[0]?.text?.trim();
         if (vi) {
-          viTranslationCache.set(key, vi);
+          viTranslationCache.set(cacheKey, vi);
           return vi;
         }
       }
@@ -97,7 +144,7 @@ async function translateToVietnamese(text: string): Promise<string | undefined> 
       const data = await res.json();
       const vi = data?.responseData?.translatedText?.trim();
       if (vi && data?.responseStatus === 200) {
-        viTranslationCache.set(key, vi);
+        viTranslationCache.set(cacheKey, vi);
         return vi;
       }
     }
@@ -116,9 +163,9 @@ function searchCuratedFallback(term: string): DictionaryLookupResult | null {
       (v) => v.term.toLowerCase() === q || v.term.toLowerCase().includes(q)
     );
     if (match) {
-      const wf = getWordFormationFamily(match.term);
       return {
         word: match.term,
+        found: true,
         meanings: [
           {
             partOfSpeech: `${match.type} (${set.topic})`,
@@ -132,8 +179,6 @@ function searchCuratedFallback(term: string): DictionaryLookupResult | null {
             antonyms: [],
           },
         ],
-        wordFormationItems: wf.items,
-        wordFormationChain: wf.chain || undefined,
         source: "curated-fallback",
         fallbackNote:
           "Matched from MindfulTalk AI's curated IELTS Speaking collocation & idiom bank.",
@@ -147,6 +192,7 @@ function searchCuratedFallback(term: string): DictionaryLookupResult | null {
   if (phraseMatch) {
     return {
       word: phraseMatch.phrase,
+      found: true,
       meanings: [
         {
           partOfSpeech: `${phraseMatch.register} • ${phraseMatch.category}`,
@@ -171,19 +217,45 @@ function searchCuratedFallback(term: string): DictionaryLookupResult | null {
 async function enrichWithVietnamese(
   result: DictionaryLookupResult
 ): Promise<DictionaryLookupResult> {
-  // Translate headword + up to 4 definitions in parallel
-  const defTargets: { mIdx: number; dIdx: number; text: string }[] = [];
+  const defTargets: {
+    mIdx: number;
+    dIdx: number;
+    pos: string;
+    text: string;
+    example?: string;
+  }[] = [];
+
   result.meanings.forEach((m, mIdx) => {
     m.definitions.forEach((d, dIdx) => {
-      if (defTargets.length < 4 && d.definition) {
-        defTargets.push({ mIdx, dIdx, text: d.definition });
+      if (defTargets.length < 8 && d.definition) {
+        defTargets.push({
+          mIdx,
+          dIdx,
+          pos: m.partOfSpeech,
+          text: d.definition,
+          example: dIdx < 2 ? d.example : undefined,
+        });
       }
     });
   });
 
-  const [headwordVi, ...defVis] = await Promise.all([
-    translateToVietnamese(result.word),
-    ...defTargets.map((t) => translateToVietnamese(t.text)),
+  const primaryPos = result.meanings[0]?.partOfSpeech ?? "";
+  const firstDefText = result.meanings[0]?.definitions[0]?.definition ?? "";
+
+  const [headwordVi, ...defResults] = await Promise.all([
+    firstDefText
+      ? translateToVietnamese(
+          result.word,
+          `${result.word} (${primaryPos}): ${firstDefText}`
+        )
+      : translateToVietnamese(result.word),
+    ...defTargets.map(async (t) => {
+      const [viDef, viEx] = await Promise.all([
+        translateToVietnamese(t.text, `${result.word} (${t.pos})`),
+        t.example ? translateToVietnamese(t.example) : Promise.resolve(undefined),
+      ]);
+      return { viDef, viEx };
+    }),
   ]);
 
   const enrichedMeanings = result.meanings.map((m, mIdx) => ({
@@ -192,17 +264,20 @@ async function enrichWithVietnamese(
       const targetIdx = defTargets.findIndex(
         (t) => t.mIdx === mIdx && t.dIdx === dIdx
       );
-      const viDef = targetIdx >= 0 ? defVis[targetIdx] : undefined;
+      const translated = targetIdx >= 0 ? defResults[targetIdx] : undefined;
       return {
         ...d,
-        vietnameseDefinition: viDef,
+        vietnameseDefinition: translated?.viDef,
+        vietnameseExample: translated?.viEx,
       };
     }),
   }));
 
+  const firstSenseVi = enrichedMeanings[0]?.definitions[0]?.vietnameseDefinition;
+
   return {
     ...result,
-    vietnameseSummary: headwordVi,
+    vietnameseSummary: headwordVi || firstSenseVi,
     meanings: enrichedMeanings,
   };
 }
@@ -238,68 +313,119 @@ export async function GET(req: NextRequest) {
 
     if (res.ok) {
       const entries = (await res.json()) as FreeDictEntry[];
-      const first = entries?.[0];
-      if (first && Array.isArray(first.meanings)) {
+      if (Array.isArray(entries) && entries.length > 0) {
+        wordExistsCache.set(cacheKey, true);
+        const first = entries[0];
+
+        const allPhonetics = entries.flatMap((e) => e.phonetics ?? []);
+        const ukPhonetic = allPhonetics.find(
+          (p) => p.text && p.audio?.toLowerCase().includes("-uk")
+        )?.text;
+        const usPhonetic = allPhonetics.find(
+          (p) => p.text && p.audio?.toLowerCase().includes("-us")
+        )?.text;
         const phonetic =
           first.phonetic ||
-          first.phonetics?.find((p) => p.text)?.text ||
+          allPhonetics.find((p) => p.text)?.text ||
           undefined;
         const audioUrl =
-          first.phonetics?.find((p) => p.audio && p.audio.trim() !== "")
-            ?.audio || undefined;
+          allPhonetics.find((p) => p.audio && p.audio.trim() !== "")?.audio ||
+          undefined;
 
-        const meanings: DictionaryMeaning[] = first.meanings.map((m) => ({
-          partOfSpeech: m.partOfSpeech || "word",
-          definitions: (m.definitions ?? [])
-            .slice(0, 3)
-            .map((d) => ({
-              definition: d.definition ?? "",
-              example: d.example,
-            }))
-            .filter((d) => d.definition !== ""),
-          synonyms: Array.from(
-            new Set([
-              ...(m.synonyms ?? []),
-              ...(m.definitions ?? []).flatMap((d) => d.synonyms ?? []),
-            ])
-          ).slice(0, 6),
-          antonyms: Array.from(
-            new Set([
-              ...(m.antonyms ?? []),
-              ...(m.definitions ?? []).flatMap((d) => d.antonyms ?? []),
-            ])
-          ).slice(0, 6),
-        }));
+        // Group and preserve all distinct senses across parts of speech (Oxford-style)
+        const meaningMap = new Map<string, DictionaryMeaning>();
+        for (const entry of entries) {
+          for (const m of entry.meanings ?? []) {
+            const pos = (m.partOfSpeech || "word").toLowerCase();
+            const existing = meaningMap.get(pos) ?? {
+              partOfSpeech: pos,
+              definitions: [],
+              synonyms: [],
+              antonyms: [],
+            };
 
-        const posList = Array.from(
-          new Set(meanings.map((m) => m.partOfSpeech))
+            const seenDefs = new Set(
+              existing.definitions.map((d) => d.definition.toLowerCase())
+            );
+            for (const d of m.definitions ?? []) {
+              const defText = (d.definition ?? "").trim();
+              if (
+                defText &&
+                !seenDefs.has(defText.toLowerCase()) &&
+                existing.definitions.length < 6
+              ) {
+                seenDefs.add(defText.toLowerCase());
+                existing.definitions.push({
+                  definition: defText,
+                  example: d.example,
+                });
+              }
+            }
+
+            existing.synonyms = Array.from(
+              new Set([
+                ...existing.synonyms,
+                ...(m.synonyms ?? []),
+                ...(m.definitions ?? []).flatMap((d) => d.synonyms ?? []),
+              ])
+            ).slice(0, 6);
+
+            existing.antonyms = Array.from(
+              new Set([
+                ...existing.antonyms,
+                ...(m.antonyms ?? []),
+                ...(m.definitions ?? []).flatMap((d) => d.antonyms ?? []),
+              ])
+            ).slice(0, 6);
+
+            meaningMap.set(pos, existing);
+          }
+        }
+
+        const meanings = Array.from(meaningMap.values()).filter(
+          (m) => m.definitions.length > 0
         );
-        const headword = first.word || term;
-        const wf = getWordFormationFamily(headword, posList);
 
-        const baseResult: DictionaryLookupResult = {
-          word: headword,
-          phonetic,
-          audioUrl,
-          meanings,
-          wordFormationItems: wf.items,
-          wordFormationChain: wf.chain || undefined,
-          wordFormationHint:
-            posList.length > 1
-              ? `Appears as: ${posList.join(" / ")}`
-              : undefined,
-          source: "free-dictionary-api",
-        };
+        if (meanings.length > 0) {
+          const posList = meanings.map((m) => m.partOfSpeech);
+          const headword = first.word || term;
+          const rawFamily = getWordFormationFamily(headword, posList);
+          const verifiedItems = await verifyWordFormationItems(
+            headword,
+            rawFamily.items
+          );
+          const verifiedChain = verifiedItems.map((i) => i.label).join(" -> ");
 
-        const enriched = await enrichWithVietnamese(baseResult);
-        dictionaryCache.set(cacheKey, enriched);
-        return NextResponse.json(enriched);
+          const baseResult: DictionaryLookupResult = {
+            word: headword,
+            found: true,
+            phonetic,
+            ukPhonetic,
+            usPhonetic,
+            audioUrl,
+            meanings,
+            wordFormationItems: verifiedItems,
+            wordFormationChain: verifiedChain || undefined,
+            wordFormationHint:
+              posList.length > 1
+                ? `Appears as: ${posList.join(" / ")}`
+                : undefined,
+            source: "free-dictionary-api",
+          };
+
+          const enriched = await enrichWithVietnamese(baseResult);
+          dictionaryCache.set(cacheKey, enriched);
+          return NextResponse.json(enriched);
+        }
       }
+    } else if (res.status === 404) {
+      wordExistsCache.set(cacheKey, false);
     }
   } catch {
-    // Fall through to curated fallback
+    // Fall through to curated check
   }
 
+  // Only return curated fallback if it's a genuine multi-word IELTS/pragmatic expression
   const curated = searchCuratedFallback(term);
   if (curated) {
     const enriched = await enrichWithVietnamese(curated);
@@ -307,18 +433,13 @@ export async function GET(req: NextRequest) {
     return NextResponse.json(enriched);
   }
 
-  const wf = getWordFormationFamily(term);
-  const headwordVi = await translateToVietnamese(term);
-
+  // Strict Dictionary Existence Check: omit invalid/non-existent entries cleanly
   const notFoundResult: DictionaryLookupResult = {
     word: term,
-    vietnameseSummary: headwordVi,
+    found: false,
     meanings: [],
-    wordFormationItems: wf.items,
-    wordFormationChain: wf.chain || undefined,
-    source: "curated-fallback",
-    fallbackNote:
-      "Standard dictionary entry not found (multi-word idioms/collocations or offline mode). Try clicking a Word Formation form or use the Translation panel.",
+    source: "free-dictionary-api",
+    fallbackNote: `Not found in dictionary: "${term}" does not have a verified English dictionary entry.`,
   };
   return NextResponse.json(notFoundResult);
 }

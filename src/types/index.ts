@@ -243,6 +243,7 @@ export interface DictionaryMeaning {
     definition: string;
     vietnameseDefinition?: string;
     example?: string;
+    vietnameseExample?: string;
   }[];
   synonyms: string[];
   antonyms: string[];
@@ -250,7 +251,10 @@ export interface DictionaryMeaning {
 
 export interface DictionaryLookupResult {
   word: string;
+  found?: boolean;
   phonetic?: string;
+  ukPhonetic?: string;
+  usPhonetic?: string;
   audioUrl?: string;
   vietnameseSummary?: string;
   meanings: DictionaryMeaning[];
@@ -367,6 +371,27 @@ export interface IeltsStructureItem {
     | "Complex";
   meaning: string;
   example: string;
+}
+
+export type SpeakingStructureFunction =
+  | "Opening & Hedging"
+  | "Depends & Conditionals"
+  | "Linking & Pointing"
+  | "Contrast & Concession"
+  | "Overall, Specifics & Reasons"
+  | "Liking & Disliking"
+  | "Ending & Wrapping Up";
+
+export interface IeltsSpeakingTemplateEntry {
+  id: string;
+  functionCategory: SpeakingStructureFunction;
+  title: string;
+  patterns: string[];
+  vietnameseExplanation: string;
+  sampleQuestion: string;
+  sampleAnswer: string;
+  usageTip: string;
+  linkedTopicId: string;
 }
 
 export interface IeltsSpeakingTopicSet {

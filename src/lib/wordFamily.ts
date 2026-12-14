@@ -18,6 +18,7 @@ const CURATED_WORD_FAMILIES: WordFormationItem[][] = [
     { word: "resilience", pos: "n", label: "resilience (n)" },
     { word: "resilient", pos: "adj", label: "resilient (adj)" },
     { word: "resiliently", pos: "adv", label: "resiliently (adv)" },
+    { word: "resiliency", pos: "n", label: "resiliency (n)" },
   ],
   [
     { word: "articulate", pos: "v/adj", label: "articulate (v/adj)" },
@@ -237,6 +238,44 @@ const CURATED_WORD_FAMILIES: WordFormationItem[][] = [
     { word: "analytical", pos: "adj", label: "analytical (adj)" },
     { word: "analytically", pos: "adv", label: "analytically (adv)" },
   ],
+  [
+    { word: "act", pos: "v/n", label: "act (v/n)" },
+    { word: "action", pos: "n", label: "action (n)" },
+    { word: "active", pos: "adj", label: "active (adj)" },
+    { word: "actively", pos: "adv", label: "actively (adv)" },
+    { word: "activate", pos: "v", label: "activate (v)" },
+  ],
+  [
+    { word: "benefit", pos: "n/v", label: "benefit (n/v)" },
+    { word: "beneficial", pos: "adj", label: "beneficial (adj)" },
+    { word: "beneficially", pos: "adv", label: "beneficially (adv)" },
+    { word: "beneficiary", pos: "n", label: "beneficiary (n)" },
+  ],
+  [
+    { word: "beauty", pos: "n", label: "beauty (n)" },
+    { word: "beautiful", pos: "adj", label: "beautiful (adj)" },
+    { word: "beautifully", pos: "adv", label: "beautifully (adv)" },
+    { word: "beautify", pos: "v", label: "beautify (v)" },
+  ],
+  [
+    { word: "power", pos: "n/v", label: "power (n/v)" },
+    { word: "powerful", pos: "adj", label: "powerful (adj)" },
+    { word: "powerfully", pos: "adv", label: "powerfully (adv)" },
+    { word: "empower", pos: "v", label: "empower (v)" },
+    { word: "powerless", pos: "adj", label: "powerless (adj)" },
+  ],
+  [
+    { word: "run", pos: "v/n", label: "run (v/n)" },
+    { word: "runner", pos: "n", label: "runner (n)" },
+    { word: "running", pos: "n/adj", label: "running (n/adj)" },
+    { word: "outrun", pos: "v", label: "outrun (v)" },
+  ],
+  [
+    { word: "book", pos: "n/v", label: "book (n/v)" },
+    { word: "booklet", pos: "n", label: "booklet (n)" },
+    { word: "booking", pos: "n", label: "booking (n)" },
+    { word: "bookish", pos: "adj", label: "bookish (adj)" },
+  ],
 ];
 
 function shortPosTag(pos: string): string {
@@ -270,22 +309,47 @@ function deriveMorphologicalCandidates(
   if (clean.endsWith("ly") && clean.length > 4) {
     const baseAdj = clean.slice(0, -2);
     add(baseAdj, "adj");
+    add(`${baseAdj}ness`, "n");
+    add(`un${baseAdj}`, "adj");
   } else if (clean.endsWith("ness") && clean.length > 5) {
     const baseAdj = clean.slice(0, -4);
     add(baseAdj, "adj");
     add(`${baseAdj}ly`, "adv");
+    add(`un${baseAdj}`, "adj");
   } else if (clean.endsWith("tion") && clean.length > 5) {
     const stem = clean.slice(0, -3);
     add(`${stem}e`, "v");
+    add(`${stem}ive`, "adj");
+    add(`${stem}ively`, "adv");
   } else if (clean.endsWith("ment") && clean.length > 5) {
     const baseVerb = clean.slice(0, -4);
     add(baseVerb, "v");
-  } else if (primaryPos === "adj" && !clean.endsWith("ly")) {
-    add(`${clean}ly`, "adv");
-    add(`${clean}ness`, "n");
-  } else if (primaryPos === "v" && clean.endsWith("e")) {
-    const stem = clean.slice(0, -1);
-    add(`${stem}tion`, "n");
+    add(`${baseVerb}able`, "adj");
+    add(`${baseVerb}ing`, "adj");
+  } else {
+    if (primaryPos === "adj") {
+      if (!clean.endsWith("ly")) add(`${clean}ly`, "adv");
+      add(`${clean}ness`, "n");
+      add(`un${clean}`, "adj");
+    } else if (primaryPos === "v") {
+      if (clean.endsWith("e")) {
+        const stem = clean.slice(0, -1);
+        add(`${stem}tion`, "n");
+        add(`${stem}ing`, "adj");
+        add(`${stem}ed`, "adj");
+        add(`${stem}er`, "n");
+      } else {
+        add(`${clean}er`, "n");
+        add(`${clean}ing`, "n/adj");
+        add(`${clean}ed`, "adj");
+        add(`${clean}ment`, "n");
+      }
+    } else if (primaryPos === "n") {
+      add(`${clean}ful`, "adj");
+      add(`${clean}less`, "adj");
+      add(`${clean}ly`, "adv");
+      add(`${clean}ish`, "adj");
+    }
   }
 
   return items.length > 1 ? items : [];
