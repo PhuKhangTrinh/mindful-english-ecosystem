@@ -10,6 +10,7 @@ import {
   Globe,
   GraduationCap,
   History,
+  Languages,
   Mic,
   MicOff,
   Quote,
@@ -54,6 +55,7 @@ interface InspirationalQuotesProps {
   onAddDeck?: (deck: Omit<StudyDeck, "id" | "createdAt">) => StudyDeck;
   onOpenVocabLibrary?: () => void;
   onOpenHistory?: () => void;
+  onQuickLookup?: (term?: string) => void;
   onMarkStudyActivity?: () => void;
   onLogIeltsSession?: (
     entry: Omit<StudyHistoryEntry, "id" | "timestamp">
@@ -121,6 +123,7 @@ export default function InspirationalQuotes({
   onAddDeck,
   onOpenVocabLibrary,
   onOpenHistory,
+  onQuickLookup,
   onMarkStudyActivity,
   onLogIeltsSession,
 }: InspirationalQuotesProps) {
@@ -465,6 +468,15 @@ export default function InspirationalQuotes({
         </div>
 
         <div className="flex items-center gap-2">
+          {onQuickLookup && (
+            <button
+              onClick={() => onQuickLookup(answerInput.trim() || undefined)}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-white border border-sage-200 text-slate-700 hover:bg-sage-50 text-xs font-medium transition"
+            >
+              <Languages className="w-3.5 h-3.5 text-amber-600" />
+              Dictionary / Translate
+            </button>
+          )}
           {onOpenHistory && (
             <button
               onClick={onOpenHistory}

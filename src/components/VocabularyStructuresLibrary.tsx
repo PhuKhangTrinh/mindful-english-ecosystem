@@ -8,6 +8,7 @@ import {
   ChevronLeft,
   ChevronRight,
   GraduationCap,
+  Languages,
   Search,
   Sparkles,
   Volume2,
@@ -32,6 +33,7 @@ interface VocabularyStructuresLibraryProps {
     card: Omit<CustomFlashcard, "id" | "createdAt" | "mastered">
   ) => void;
   onPracticeTopicInExaminer: (topicSet: IeltsSpeakingTopicSet) => void;
+  onQuickLookup?: (term?: string) => void;
 }
 
 const TOPICS_PER_PAGE = 4;
@@ -43,6 +45,7 @@ export default function VocabularyStructuresLibrary({
   onAddDeck,
   onSaveToFlashcards,
   onPracticeTopicInExaminer,
+  onQuickLookup,
 }: VocabularyStructuresLibraryProps) {
   const [selectedTopicId, setSelectedTopicId] = useState<string>("all");
   const [itemKindFilter, setItemKindFilter] = useState<
@@ -180,6 +183,15 @@ export default function VocabularyStructuresLibrary({
         </div>
 
         <div className="flex items-center gap-2">
+          {onQuickLookup && (
+            <button
+              onClick={() => onQuickLookup(searchQuery.trim() || undefined)}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-white border border-sage-200 text-slate-700 hover:bg-sage-50 text-xs font-medium transition"
+            >
+              <Languages className="w-3.5 h-3.5 text-amber-600" />
+              Dictionary / Translate
+            </button>
+          )}
           <span className="px-3 py-1.5 rounded-full bg-sage-100 text-sage-800 text-xs font-semibold">
             {filteredSets.length} {filteredSets.length === 1 ? "topic" : "topics"} • {totalVocabCount} Vocab • {totalStructureCount} Structures
           </span>
@@ -371,15 +383,26 @@ export default function VocabularyStructuresLibrary({
                           </div>
 
                           <div className="flex items-center justify-between gap-2 pt-1 border-t border-sage-200/60">
-                            <button
-                              onClick={() =>
-                                speakWithAccent(`${item.term}. ${item.example}`)
-                              }
-                              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-white border border-sage-200 text-[11px] font-medium text-slate-700 hover:bg-sage-50"
-                            >
-                              <Volume2 className="w-3 h-3 text-sage-600" />
-                              Listen
-                            </button>
+                            <div className="flex items-center gap-1.5">
+                              <button
+                                onClick={() =>
+                                  speakWithAccent(`${item.term}. ${item.example}`)
+                                }
+                                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-white border border-sage-200 text-[11px] font-medium text-slate-700 hover:bg-sage-50"
+                              >
+                                <Volume2 className="w-3 h-3 text-sage-600" />
+                                Listen
+                              </button>
+                              {onQuickLookup && (
+                                <button
+                                  onClick={() => onQuickLookup(item.term)}
+                                  className="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-white border border-sage-200 text-[11px] font-medium text-amber-800 hover:bg-amber-50"
+                                >
+                                  <Languages className="w-3 h-3" />
+                                  Look up
+                                </button>
+                              )}
+                            </div>
 
                             <button
                               onClick={() => handleSaveVocab(set.topic, item)}

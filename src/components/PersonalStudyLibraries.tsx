@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useMemo, useRef, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import { motion } from "framer-motion";
 import {
   ArrowDown,
@@ -22,11 +22,18 @@ import {
 import VocabularyImportModal from "@/components/VocabularyImportModal";
 import { ACCENT_PRESETS } from "@/data/content";
 import { speakText } from "@/lib/speech";
-import { AccentPresetId, CustomFlashcard, StudyDeck } from "@/types";
+import {
+  AccentPresetId,
+  CustomFlashcard,
+  FlashcardDraftPrefill,
+  StudyDeck,
+} from "@/types";
 
 interface PersonalStudyLibrariesProps {
   decks: StudyDeck[];
   cards: CustomFlashcard[];
+  draftPrefill?: FlashcardDraftPrefill | null;
+  onClearDraftPrefill?: () => void;
   accentId?: AccentPresetId;
   speechRate?: 0.85 | 1.0;
   onAddDeck: (deck: Omit<StudyDeck, "id" | "createdAt">) => StudyDeck;
@@ -67,6 +74,8 @@ interface BatchDraftCard {
 export default function PersonalStudyLibraries({
   decks,
   cards,
+  draftPrefill = null,
+  onClearDraftPrefill,
   accentId = "us-warm",
   speechRate = 1.0,
   onAddDeck,
@@ -120,6 +129,23 @@ export default function PersonalStudyLibraries({
   const [batchConfirmation, setBatchConfirmation] = useState<string | null>(
     null
   );
+
+  useEffect(() => {
+    if (draftPrefill) {
+      setEditingCardId(null);
+      setCardFront(draftPrefill.front ?? "");
+      setCardIpa(draftPrefill.ipa ?? "");
+      setCardBack(draftPrefill.back ?? "");
+      setCardWordFormation(draftPrefill.wordFormation ?? "");
+      setCardNote(draftPrefill.exampleOrNote ?? "");
+      if (draftPrefill.registerOrCategory) {
+        setCardRegister(draftPrefill.registerOrCategory);
+      }
+      setShowCardForm(true);
+      onClearDraftPrefill?.();
+      setTimeout(() => vocabInputRef.current?.focus(), 50);
+    }
+  }, [draftPrefill, onClearDraftPrefill]);
 
   const activeAccent =
     ACCENT_PRESETS.find((a) => a.id === accentId) ?? ACCENT_PRESETS[0];

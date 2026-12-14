@@ -4,7 +4,8 @@ export type NavTab =
   | "flashcards"
   | "quotes"
   | "tracker"
-  | "vocab-structures";
+  | "vocab-structures"
+  | "dictionary";
 
 export type ScenarioId =
   | "group-discussion"
@@ -228,6 +229,54 @@ export interface StudyHistoryEntry {
   cardsReviewed?: number;
   masteredCount?: number;
   savedItemTerm?: string;
+}
+
+export interface WordFormationItem {
+  word: string;
+  pos: string; // e.g. "n", "v", "adj", "adv"
+  label: string; // e.g. "informative (adj)"
+}
+
+export interface DictionaryMeaning {
+  partOfSpeech: string;
+  definitions: {
+    definition: string;
+    vietnameseDefinition?: string;
+    example?: string;
+  }[];
+  synonyms: string[];
+  antonyms: string[];
+}
+
+export interface DictionaryLookupResult {
+  word: string;
+  phonetic?: string;
+  audioUrl?: string;
+  vietnameseSummary?: string;
+  meanings: DictionaryMeaning[];
+  wordFormationItems?: WordFormationItem[];
+  wordFormationChain?: string;
+  wordFormationHint?: string;
+  source: "free-dictionary-api" | "curated-fallback";
+  fallbackNote?: string;
+}
+
+export interface TranslationResult {
+  sourceText: string;
+  translatedText: string;
+  sourceLang: "en" | "vi";
+  targetLang: "en" | "vi";
+  source: "mymemory" | "gemini" | "openai" | "local-fallback";
+  note?: string;
+}
+
+export interface FlashcardDraftPrefill {
+  front: string;
+  ipa?: string;
+  back: string;
+  wordFormation?: string;
+  exampleOrNote?: string;
+  registerOrCategory?: string;
 }
 
 export interface StudyStreakData {

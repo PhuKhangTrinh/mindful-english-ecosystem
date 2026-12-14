@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import { motion } from "framer-motion";
 import {
   Volume2,
@@ -27,6 +27,7 @@ import {
   AccentPresetId,
   CustomFlashcard,
   FlashcardCategory,
+  FlashcardDraftPrefill,
   PolitenessRegister,
   ScenarioId,
   StudyDeck,
@@ -36,6 +37,8 @@ interface CulturalFlashcardsProps {
   masteredIds: string[];
   customDecks: StudyDeck[];
   customFlashcards: CustomFlashcard[];
+  draftPrefill?: FlashcardDraftPrefill | null;
+  onClearDraftPrefill?: () => void;
   accentId?: AccentPresetId;
   speechRate?: 0.85 | 1.0;
   onToggleMastered: (id: string) => void;
@@ -88,6 +91,8 @@ export default function CulturalFlashcards({
   masteredIds,
   customDecks,
   customFlashcards,
+  draftPrefill = null,
+  onClearDraftPrefill,
   accentId = "us-warm",
   speechRate = 1.0,
   onToggleMastered,
@@ -102,8 +107,14 @@ export default function CulturalFlashcards({
   onPracticeInStudio,
 }: CulturalFlashcardsProps) {
   const [studyMode, setStudyMode] = useState<"built-in" | "personal">(
-    "built-in"
+    draftPrefill ? "personal" : "built-in"
   );
+
+  useEffect(() => {
+    if (draftPrefill) {
+      setStudyMode("personal");
+    }
+  }, [draftPrefill]);
   const [category, setCategory] = useState<"All" | FlashcardCategory>("All");
   const [registerFilter, setRegisterFilter] = useState<
     "All" | PolitenessRegister
@@ -212,6 +223,8 @@ export default function CulturalFlashcards({
         <PersonalStudyLibraries
           decks={customDecks}
           cards={customFlashcards}
+          draftPrefill={draftPrefill}
+          onClearDraftPrefill={onClearDraftPrefill}
           accentId={accentId}
           speechRate={speechRate}
           onAddDeck={onAddDeck}

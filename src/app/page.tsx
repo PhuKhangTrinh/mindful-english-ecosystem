@@ -9,6 +9,7 @@ import CulturalFlashcards from "@/components/CulturalFlashcards";
 import InspirationalQuotes from "@/components/InspirationalQuotes";
 import ConfidenceTracker from "@/components/ConfidenceTracker";
 import VocabularyStructuresLibrary from "@/components/VocabularyStructuresLibrary";
+import DictionaryTranslateHub from "@/components/DictionaryTranslateHub";
 import { IELTS_SPEAKING_SETS } from "@/data/ielts-speaking-sets";
 import { computeStreakSummary, markTodayStudied } from "@/lib/streak";
 import {
@@ -22,6 +23,7 @@ import {
   AccentPresetId,
   ConfidenceLogEntry,
   CustomFlashcard,
+  FlashcardDraftPrefill,
   IeltsSpeakingTopicSet,
   MindfulEcosystemState,
   NavTab,
@@ -43,6 +45,10 @@ export default function HomePage() {
   );
   const [examinerTopicSet, setExaminerTopicSet] =
     useState<IeltsSpeakingTopicSet | null>(null);
+  const [flashcardDraftPrefill, setFlashcardDraftPrefill] =
+    useState<FlashcardDraftPrefill | null>(null);
+  const [quickLookupOpen, setQuickLookupOpen] = useState(false);
+  const [quickLookupQuery, setQuickLookupQuery] = useState<string | null>(null);
   const [toast, setToast] = useState<string | null>(null);
 
   useEffect(() => {
@@ -386,6 +392,18 @@ export default function HomePage() {
     setActiveTab("flashcards");
   };
 
+  const handleOpenQuickLookup = (term?: string) => {
+    setQuickLookupQuery(term ?? null);
+    setQuickLookupOpen(true);
+  };
+
+  const handleSendToFlashcardDraft = (draft: FlashcardDraftPrefill) => {
+    setFlashcardDraftPrefill(draft);
+    setQuickLookupOpen(false);
+    setActiveTab("flashcards");
+    showToast(`Sent "${draft.front}" to Flashcard Draft.`);
+  };
+
   const streakSummary = computeStreakSummary(state.studyStreak);
 
   return (
@@ -436,6 +454,7 @@ export default function HomePage() {
           onPoliteExpressionPracticed={handlePolitePracticed}
           onReflectInConfidenceCoach={handleReflectInConfidenceCoach}
           onOpenHistory={() => setActiveTab("tracker")}
+          onQuickLookup={handleOpenQuickLookup}
           onLogMindfulTurn={(turn) => {
             handleMarkStudyActivity();
             handleAppendHistory({
@@ -465,6 +484,8 @@ export default function HomePage() {
           masteredIds={state.masteredFlashcardIds}
           customDecks={state.customDecks ?? []}
           customFlashcards={state.customFlashcards ?? []}
+          draftPrefill={flashcardDraftPrefill}
+          onClearDraftPrefill={() => setFlashcardDraftPrefill(null)}
           accentId={state.selectedAccentId ?? "us-warm"}
           speechRate={state.speechRate ?? 1.0}
           onToggleMastered={handleToggleMastered}
@@ -498,6 +519,7 @@ export default function HomePage() {
           onAddDeck={handleAddDeck}
           onOpenVocabLibrary={() => setActiveTab("vocab-structures")}
           onOpenHistory={() => setActiveTab("tracker")}
+          onQuickLookup={handleOpenQuickLookup}
           onMarkStudyActivity={handleMarkStudyActivity}
           onLogIeltsSession={handleAppendHistory}
         />
@@ -525,11 +547,42 @@ export default function HomePage() {
           speechRate={state.speechRate ?? 1.0}
           onAddDeck={handleAddDeck}
           onSaveToFlashcards={handleAddCustomCard}
+          onQuickLookup={handleOpenQuickLookup}
           onPracticeTopicInExaminer={(topicSet) => {
             setExaminerTopicSet(topicSet);
             setActiveTab("quotes");
           }}
         />
+      )}
+
+      {activeTab === "dictionary" && (
+        <DictionaryTranslateHub
+          accentId={state.selectedAccentId ?? "us-warm"}
+          speechRate={state.speechRate ?? 1.0}
+          onSendToFlashcardDraft={handleSendToFlashcardDraft}
+          onLightStudyActivity={handleMarkStudyActivity}
+        />
+      )}
+
+      {quickLookupOpen && (
+        <div
+          className="fixed inset-0 z-50 bg-slate-900/40 backdrop-blur-xs flex justify-end"
+          role="dialog"
+          aria-modal="true"
+          aria-label="Quick Dictionary & Translator"
+        >
+          <div className="bg-ivory-100 w-full max-w-2xl h-full overflow-y-auto p-5 sm:p-6 border-l border-sage-200 shadow-calm">
+            <DictionaryTranslateHub
+              accentId={state.selectedAccentId ?? "us-warm"}
+              speechRate={state.speechRate ?? 1.0}
+              initialQuery={quickLookupQuery}
+              isDrawer
+              onCloseDrawer={() => setQuickLookupOpen(false)}
+              onSendToFlashcardDraft={handleSendToFlashcardDraft}
+              onLightStudyActivity={handleMarkStudyActivity}
+            />
+          </div>
+        </div>
       )}
     </NavigationShell>
   );

@@ -18,6 +18,7 @@ import {
   BookOpenCheck,
   HeartHandshake,
   History,
+  Languages,
   Timer,
 } from "lucide-react";
 import {
@@ -53,6 +54,7 @@ interface MindfulTalkStudioProps {
   onPoliteExpressionPracticed: () => void;
   onReflectInConfidenceCoach?: (text: string) => void;
   onOpenHistory?: () => void;
+  onQuickLookup?: (term?: string) => void;
   onLogMindfulTurn?: (entry: {
     scenarioId: ScenarioId;
     scenarioTitle: string;
@@ -114,6 +116,7 @@ export default function MindfulTalkStudio({
   onPoliteExpressionPracticed,
   onReflectInConfidenceCoach,
   onOpenHistory,
+  onQuickLookup,
   onLogMindfulTurn,
 }: MindfulTalkStudioProps) {
   const scenario =
@@ -405,6 +408,15 @@ export default function MindfulTalkStudio({
             </p>
           </div>
           <div className="flex flex-wrap items-center gap-2">
+            {onQuickLookup && (
+              <button
+                onClick={() => onQuickLookup(inputText.trim() || undefined)}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-medium bg-white text-slate-700 border border-sage-200 hover:bg-sage-50 transition"
+              >
+                <Languages className="w-3.5 h-3.5 text-amber-600" />
+                Dictionary / Translate
+              </button>
+            )}
             {onOpenHistory && (
               <button
                 onClick={onOpenHistory}

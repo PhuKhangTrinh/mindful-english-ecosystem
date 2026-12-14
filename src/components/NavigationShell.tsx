@@ -8,6 +8,7 @@ import {
   Quote,
   TrendingUp,
   BookText,
+  Languages,
   Download,
   Upload,
   Sparkles,
@@ -69,6 +70,13 @@ const NAV_ITEMS: {
     shortLabel: "Vocab",
     subtitle: "IELTS banks & patterns",
     icon: BookText,
+  },
+  {
+    id: "dictionary",
+    label: "Dictionary & Translate",
+    shortLabel: "Dict",
+    subtitle: "EN ↔ VI & IPA lookup",
+    icon: Languages,
   },
 ];
 
