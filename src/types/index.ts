@@ -338,6 +338,13 @@ export interface IeltsErrorPinpoint {
 export interface IeltsEvaluation {
   overallBand: number;
   criteria: IeltsCriterionScore[];
+  cleanIntendedTranscript?: string;
+  asrGlitchesDetected?: {
+    heard: string;
+    intended: string;
+    pronunciationTip: string;
+  }[];
+  pronunciationTips?: string[];
   pronunciationNote?: string;
   strengths: string[];
   errors?: IeltsErrorPinpoint[];

@@ -76,15 +76,18 @@ Topic / Scenario: "${topic}"${vocabHint}
 Transcript:
 ${transcript}
 
-Score across the 4 official IELTS criteria:
-1. Fluency & Coherence (FC)
-2. Lexical Resource (LR)
-3. Grammatical Range & Accuracy (GRA)
-4. Pronunciation (P) — explicitly note in "pronunciationNote" that pronunciation/intonation is estimated from text/transcript phrasing.
+IMPORTANT ASR & CONTEXT RECONSTRUCTION RULES:
+1. First perform Context-Aware Acoustic & Semantic Reconstruction: if an isolated word is clearly a speech-to-text phonetic mishearing given the surrounding syntax and question (e.g., "math" instead of "that" in "I think math...", or "tree" instead of "three" in "tree years"), recognize the learner's intended word in "cleanIntendedTranscript" and list it in "asrGlitchesDetected" with a gentle pronunciation tip (e.g., /ð/ vs /m/), WITHOUT unfairly penalizing Lexical Resource or Grammatical Range.
+2. Score fairly across the 4 official IELTS criteria: FC, LR, GRA, and P (explicitly note in "pronunciationNote" that P is estimated from text/transcript phrasing).
 
 Return STRICT valid JSON (no markdown fences):
 {
   "overallBand": <number between 4.5 and 9.0 in 0.5 increments>,
+  "cleanIntendedTranscript": "The candidate's reconstructed intended response with any obvious ASR slips smoothed.",
+  "asrGlitchesDetected": [
+    { "heard": "raw ASR word if any", "intended": "intended word", "pronunciationTip": "gentle articulation tip" }
+  ],
+  "pronunciationTips": ["1-2 concise pronunciation & clarity tips"],
   "criteria": [
     { "criterion": "Fluency & Coherence (FC)", "band": <number>, "feedback": "1-2 actionable sentences" },
     { "criterion": "Lexical Resource (LR)", "band": <number>, "feedback": "1-2 actionable sentences" },

@@ -1,4 +1,5 @@
 import { IELTS_SPEAKING_SETS } from "@/data/ielts-speaking-sets";
+import { disambiguateTranscript } from "@/lib/transcriptDisambiguation";
 import {
   IeltsErrorPinpoint,
   IeltsEvaluation,
@@ -208,11 +209,16 @@ export function evaluateSpeakingLocally(
     .map((h) => h.text.trim())
     .filter(Boolean);
 
-  const combined = userResponses.join(" ");
+  const rawCombined = userResponses.join(" ");
+  const disambiguated = disambiguateTranscript(rawCombined, topic);
+  const combined = disambiguated.cleanedText;
+  const cleanedResponses = userResponses.map(
+    (r) => disambiguateTranscript(r, topic).cleanedText
+  );
   const words = combined.split(/\s+/).filter(Boolean);
   const wordCount = words.length;
   const avgWordsPerTurn =
-    userResponses.length > 0 ? wordCount / userResponses.length : 0;
+    cleanedResponses.length > 0 ? wordCount / cleanedResponses.length : 0;
 
   const lower = combined.toLowerCase();
   const discourseMarkers = [
@@ -315,6 +321,20 @@ export function evaluateSpeakingLocally(
     ? `Personally, when it comes to ${curated.topic.toLowerCase()}, ${curated.structuresBank[0]?.example ?? `it plays a pivotal role in everyday life.`} For instance, drawing on "${firstUserSample.slice(0, 60)}${firstUserSample.length > 60 ? "..." : ""}", incorporating expressions like "${curated.vocabularyBank[0]?.term ?? "meaningful balance"}" makes your response sound effortless and Band 8.0+.`
     : `Personally, when it comes to ${shortTopic}, I believe it plays a pivotal role in how we grow. While it can feel challenging at first, taking a calm moment to articulate my perspective—rather than rushing—helps me strike a healthy balance between clarity and confidence.`;
 
+  const asrGlitchesDetected = disambiguated.repairs.map((r) => ({
+    heard: r.from,
+    intended: r.to,
+    pronunciationTip: r.pronunciationTip,
+  }));
+
+  const pronunciationTips =
+    asrGlitchesDetected.length > 0
+      ? asrGlitchesDetected.map((g) => g.pronunciationTip)
+      : [
+          "Pause briefly (0.5–1s) at clause boundaries so linking words and consonant endings stay crisp.",
+          "Stress key content words (nouns, verbs, adjectives) to give your response natural IELTS rhythm.",
+        ];
+
   return {
     overallBand,
     criteria: [
@@ -344,9 +364,15 @@ export function evaluateSpeakingLocally(
         criterion: "Pronunciation (P)",
         band: pBand,
         feedback:
-          "Estimated from transcript phrasing and pacing cues. Stress key content words and pause briefly at clause boundaries for natural rhythm.",
+          asrGlitchesDetected.length > 0
+            ? `Estimated from transcript phrasing. A minor speech-to-text slip (${asrGlitchesDetected.map((g) => `'${g.heard}' vs '${g.intended}'`).join(", ")}) was recognized contextually without penalizing your grammar score.`
+            : "Estimated from transcript phrasing and pacing cues. Stress key content words and pause briefly at clause boundaries for natural rhythm.",
       },
     ],
+    cleanIntendedTranscript: combined,
+    asrGlitchesDetected:
+      asrGlitchesDetected.length > 0 ? asrGlitchesDetected : undefined,
+    pronunciationTips,
     pronunciationNote:
       "Note: Pronunciation & intonation (P) are estimated from your text/transcript phrasing because live acoustic audio is not graded directly in text mode.",
     strengths: [
@@ -355,7 +381,7 @@ export function evaluateSpeakingLocally(
         ? `Used natural linking expressions (${discourseMarkers.slice(0, 3).join(", ")}).`
         : "Communicated your core message clearly and directly.",
     ],
-    errors: detectErrorsInTranscript(userResponses, shortTopic),
+    errors: detectErrorsInTranscript(cleanedResponses, shortTopic),
     suggestedCollocations,
     c1c2Upgrades,
     sampleRewrite,

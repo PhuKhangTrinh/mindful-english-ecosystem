@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useMemo, useRef, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import {
   AlertTriangle,
   Award,
@@ -23,10 +23,9 @@ import {
 import { ACCENT_PRESETS, INSPIRATIONAL_QUOTES } from "@/data/content";
 import { IELTS_SPEAKING_SETS } from "@/data/ielts-speaking-sets";
 import {
-  createSpeechRecognition,
   speakText,
-  SpeechRecognitionLike,
 } from "@/lib/speech";
+import { useEnhancedSpeechInput } from "@/lib/useEnhancedSpeechInput";
 import {
   AccentPresetId,
   CustomFlashcard,
@@ -157,12 +156,31 @@ export default function InspirationalQuotes({
   const [isLoadingQuestion, setIsLoadingQuestion] = useState(false);
   const [isEvaluating, setIsEvaluating] = useState(false);
   const [evaluation, setEvaluation] = useState<IeltsEvaluation | null>(null);
-  const [isRecording, setIsRecording] = useState(false);
   const [speechNotice, setSpeechNotice] = useState<string | null>(null);
-  const recognitionRef = useRef<SpeechRecognitionLike | null>(null);
 
   const activeAccent =
     ACCENT_PRESETS.find((a) => a.id === accentId) ?? ACCENT_PRESETS[0];
+
+  const lastExaminerQuestion =
+    examinerMessages
+      .filter((m) => m.role === "examiner")
+      .slice(-1)[0]?.text ?? "";
+
+  const {
+    isRecording,
+    micLevel,
+    clarityLabel,
+    repairs: asrRepairs,
+    lowConfidenceWords,
+    clearRepairs,
+    toggleRecording: toggleEnhancedRecording,
+    stopRecording: stopEnhancedRecording,
+  } = useEnhancedSpeechInput({
+    locale: activeAccent.locale,
+    contextText: `${activeTopic ?? ""} ${lastExaminerQuestion}`,
+    onTranscriptUpdate: setAnswerInput,
+    onNotice: setSpeechNotice,
+  });
 
   const speakWithActiveAccent = (text: string) => {
     speakText(text, {
@@ -377,51 +395,12 @@ export default function InspirationalQuotes({
   };
 
   const toggleRecording = () => {
-    if (isRecording) {
-      recognitionRef.current?.stop();
-      setIsRecording(false);
-      return;
-    }
-
-    const rec = createSpeechRecognition(activeAccent.locale);
-
-    if (!rec) {
-      setSpeechNotice(
-        "Voice recognition is not supported in this browser. Please type your response below."
-      );
-      return;
-    }
-
-    rec.onresult = (event) => {
-      let combined = "";
-      for (let i = 0; i < event.results.length; i += 1) {
-        combined += event.results[i][0]?.transcript ?? "";
-      }
-      setAnswerInput(combined.trim());
-    };
-
-    rec.onerror = (event) => {
-      setSpeechNotice(
-        event.error === "not-allowed"
-          ? "Microphone permission was denied. You can still type your response below."
-          : "Voice input had a hiccup — feel free to type or try again."
-      );
-      setIsRecording(false);
-    };
-
-    rec.onend = () => {
-      setIsRecording(false);
-    };
-
-    setSpeechNotice(null);
-    recognitionRef.current = rec;
-    rec.start();
-    setIsRecording(true);
+    void toggleEnhancedRecording(answerInput);
   };
 
   const handleResetSession = () => {
-    recognitionRef.current?.stop();
-    setIsRecording(false);
+    stopEnhancedRecording();
+    clearRepairs();
     setActiveTopic(null);
     setActiveSetId(undefined);
     setExaminerMessages([]);
@@ -833,6 +812,44 @@ export default function InspirationalQuotes({
                 </p>
               )}
 
+              {/* Live Audio Level Meter & ASR Disambiguation Notice */}
+              {isRecording && (
+                <div className="rounded-xl bg-sage-50 border border-sage-200 px-3 py-2 space-y-1">
+                  <div className="flex items-center justify-between text-[11px] font-semibold text-sage-800">
+                    <span>Mic Active ({activeAccent.locale})</span>
+                    <span>{clarityLabel}</span>
+                  </div>
+                  <div className="w-full h-1.5 bg-white rounded-full overflow-hidden border border-sage-200">
+                    <div
+                      className="h-full bg-sage-600 transition-all duration-100"
+                      style={{ width: `${Math.max(6, micLevel)}%` }}
+                    />
+                  </div>
+                </div>
+              )}
+
+              {(asrRepairs.length > 0 || lowConfidenceWords.length > 0) && (
+                <div className="rounded-xl bg-ivory-100 border border-sage-200 px-3 py-2 text-[11px] text-slate-700 space-y-1">
+                  {asrRepairs.length > 0 && (
+                    <p>
+                      <strong className="text-sage-800">
+                        Context-Clarified Speech:
+                      </strong>{" "}
+                      {asrRepairs
+                        .map((r) => `“${r.from}” → “${r.to}”`)
+                        .join(", ")}{" "}
+                      (edit below anytime before submitting).
+                    </p>
+                  )}
+                  {lowConfidenceWords.length > 0 && (
+                    <p className="text-amber-800">
+                      <strong>Review uncertain words:</strong>{" "}
+                      {lowConfidenceWords.join(", ")}
+                    </p>
+                  )}
+                </div>
+              )}
+
               {/* Answer Input + Voice + Send */}
               <div className="space-y-2.5">
                 <div className="flex items-end gap-2">
@@ -914,6 +931,42 @@ export default function InspirationalQuotes({
                           : "OpenAI"}
                     </span>
                   </div>
+
+                  {/* Clean Intended Transcript & ASR/Pronunciation Tips */}
+                  {evaluation.cleanIntendedTranscript && (
+                    <div className="bg-white rounded-xl p-3 border border-sage-200 space-y-1">
+                      <p className="text-xs font-bold text-sage-800">
+                        Clean Intended Transcript
+                      </p>
+                      <p className="text-xs text-slate-700 italic leading-relaxed">
+                        “{evaluation.cleanIntendedTranscript}”
+                      </p>
+                    </div>
+                  )}
+
+                  {((evaluation.asrGlitchesDetected &&
+                    evaluation.asrGlitchesDetected.length > 0) ||
+                    (evaluation.pronunciationTips &&
+                      evaluation.pronunciationTips.length > 0)) && (
+                    <div className="bg-white rounded-xl p-3 border border-sage-200 space-y-1.5">
+                      <p className="text-xs font-bold text-amber-800">
+                        Pronunciation &amp; Clarity Tips
+                      </p>
+                      {evaluation.asrGlitchesDetected?.map((g, idx) => (
+                        <p key={idx} className="text-xs text-slate-700">
+                          <span className="font-semibold text-sage-800">
+                            ASR note (“{g.heard}” → “{g.intended}”):
+                          </span>{" "}
+                          {g.pronunciationTip}
+                        </p>
+                      ))}
+                      {evaluation.pronunciationTips?.map((tip, idx) => (
+                        <p key={`tip-${idx}`} className="text-[11px] text-slate-600">
+                          • {tip}
+                        </p>
+                      ))}
+                    </div>
+                  )}
 
                   {/* 4 Official Criteria */}
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">

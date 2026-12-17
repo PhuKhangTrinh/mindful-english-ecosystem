@@ -28,11 +28,10 @@ import {
 } from "@/data/content";
 import { getScenarioDrillPack } from "@/data/drills";
 import {
-  createSpeechRecognition,
   speakText,
   stopSpeaking,
-  SpeechRecognitionLike,
 } from "@/lib/speech";
+import { useEnhancedSpeechInput } from "@/lib/useEnhancedSpeechInput";
 import {
   AccentPresetId,
   ChatMessage,
@@ -153,14 +152,45 @@ export default function MindfulTalkStudio({
   const drillPack = getScenarioDrillPack(scenario);
 
   // Voice & Silence Detector state
-  const [isRecording, setIsRecording] = useState(false);
+  const [demoRecording, setDemoRecording] = useState(false);
   const [silenceSeconds, setSilenceSeconds] = useState(0);
   const [speechNotice, setSpeechNotice] = useState<string | null>(null);
   const [fillerIndex, setFillerIndex] = useState(0);
 
-  const recognitionRef = useRef<SpeechRecognitionLike | null>(null);
   const lastVoiceActivityRef = useRef<number>(Date.now());
   const chatEndRef = useRef<HTMLDivElement>(null);
+
+  const lastAssistantMsg =
+    messages.filter((m) => m.role === "assistant").slice(-1)[0]?.text ?? "";
+
+  const {
+    isRecording: isSpeechRecording,
+    micLevel,
+    clarityLabel,
+    repairs: asrRepairs,
+    toggleRecording: toggleEnhancedRecording,
+    stopRecording: stopEnhancedRecording,
+  } = useEnhancedSpeechInput({
+    locale: activeAccent.locale,
+    contextText: `${scenario.title} ${lastAssistantMsg}`,
+    onTranscriptUpdate: setInputText,
+    onSpeechDetected: () => {
+      lastVoiceActivityRef.current = Date.now();
+      setSilenceSeconds(0);
+    },
+    onNotice: (msg) => {
+      if (msg && msg.includes("not supported")) {
+        setDemoRecording(true);
+        setSpeechNotice(
+          "Voice demo mode active (Web SpeechRecognition unavailable in this browser) — Silence Detector is running."
+        );
+      } else {
+        setSpeechNotice(msg);
+      }
+    },
+  });
+
+  const isRecording = isSpeechRecording || demoRecording;
 
   const speakWithActiveAccent = (text: string) => {
     if (isRecording) {
@@ -236,13 +266,8 @@ export default function MindfulTalkStudio({
   }, [isRecording]);
 
   const stopRecording = () => {
-    try {
-      recognitionRef.current?.stop();
-    } catch {
-      // ignore
-    }
-    recognitionRef.current = null;
-    setIsRecording(false);
+    stopEnhancedRecording();
+    setDemoRecording(false);
     setSilenceSeconds(0);
   };
 
@@ -255,50 +280,7 @@ export default function MindfulTalkStudio({
     // Prevent TTS audio from bleeding into microphone recording
     stopSpeaking();
     setSpeechNotice(null);
-    const recognition = createSpeechRecognition("en-US");
-
-    if (!recognition) {
-      // Graceful demo mode if browser lacks SpeechRecognition
-      setIsRecording(true);
-      setSpeechNotice(
-        "Voice demo mode active (Web SpeechRecognition unavailable in this browser) — Silence Detector is running."
-      );
-      return;
-    }
-
-    recognition.onresult = (event) => {
-      lastVoiceActivityRef.current = Date.now();
-      setSilenceSeconds(0);
-      let transcript = "";
-      for (let i = 0; i < event.results.length; i++) {
-        transcript += event.results[i][0].transcript;
-      }
-      setInputText(transcript);
-    };
-
-    recognition.onerror = (event) => {
-      if (event.error === "not-allowed") {
-        setSpeechNotice(
-          "Microphone permission was denied. You can still type or test the Silence Detector."
-        );
-      }
-      stopRecording();
-    };
-
-    recognition.onend = () => {
-      setIsRecording(false);
-    };
-
-    try {
-      recognitionRef.current = recognition;
-      recognition.start();
-      setIsRecording(true);
-    } catch {
-      setSpeechNotice(
-        "Could not start microphone. Type below or click a starter phrase."
-      );
-      setIsRecording(false);
-    }
+    void toggleEnhancedRecording(inputText);
   };
 
   const handleSend = async (overrideText?: string) => {
@@ -703,6 +685,28 @@ export default function MindfulTalkStudio({
               </motion.div>
             )}
           </AnimatePresence>
+
+          {isSpeechRecording && (
+            <div className="mx-4 mb-2 rounded-lg bg-sage-50 border border-sage-200 px-3 py-1.5 space-y-1">
+              <div className="flex items-center justify-between text-[11px] font-semibold text-sage-800">
+                <span>Mic Active ({activeAccent.locale})</span>
+                <span>{clarityLabel}</span>
+              </div>
+              <div className="w-full h-1.5 bg-white rounded-full overflow-hidden border border-sage-200">
+                <div
+                  className="h-full bg-sage-600 transition-all duration-100"
+                  style={{ width: `${Math.max(6, micLevel)}%` }}
+                />
+              </div>
+            </div>
+          )}
+
+          {asrRepairs.length > 0 && (
+            <div className="mx-4 mb-2 text-[11px] text-slate-700 bg-ivory-100 border border-sage-200 rounded-lg px-3 py-1.5">
+              <strong className="text-sage-800">Context-Clarified Speech:</strong>{" "}
+              {asrRepairs.map((r) => `“${r.from}” → “${r.to}”`).join(", ")}
+            </div>
+          )}
 
           {speechNotice && (
             <div className="mx-4 mb-2 text-[11px] text-slate-600 bg-sage-50 border border-sage-200 rounded-lg px-3 py-1.5">
