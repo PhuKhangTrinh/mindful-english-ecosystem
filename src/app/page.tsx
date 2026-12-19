@@ -575,6 +575,8 @@ export default function HomePage() {
           speechRate={state.speechRate ?? 1.0}
           onAddDeck={handleAddDeck}
           onSaveToFlashcards={handleAddCustomCard}
+          onSendToFlashcardDraft={handleSendToFlashcardDraft}
+          onCollectToBatch={handleCollectVocabToBatch}
           onQuickLookup={handleOpenQuickLookup}
           onPracticeTopicInExaminer={(topicSet) => {
             setExaminerTopicSet(topicSet);

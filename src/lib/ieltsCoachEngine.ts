@@ -1,4 +1,5 @@
 import { IELTS_SPEAKING_SETS } from "@/data/ielts-speaking-sets";
+import { detectCanonicalIdiomsInText } from "@/lib/idiomMatcher";
 import { disambiguateTranscript } from "@/lib/transcriptDisambiguation";
 import {
   IeltsErrorPinpoint,
@@ -260,7 +261,8 @@ export function evaluateSpeakingLocally(
     5.5 +
       (wordCount >= 45 ? 0.5 : 0) +
       (new Set(words.map((w) => w.toLowerCase())).size >= 28 ? 0.5 : 0) +
-      (discourseMarkers.length >= 2 ? 0.5 : 0)
+      (discourseMarkers.length >= 2 ? 0.5 : 0) +
+      (detectCanonicalIdiomsInText(combined).length >= 1 ? 0.5 : 0)
   );
 
   const graBand = roundToHalfBand(
@@ -300,9 +302,14 @@ export function evaluateSpeakingLocally(
           meaning: "Natural, composed phrasing for Part 2 & Part 3 answers",
         },
         {
-          originalOrTopicIdea: "Good and bad sides",
-          upgradedExpression: "strike a healthy balance between",
-          meaning: "Idiomatic C1–C2 phrase for Part 3 balanced arguments",
+          originalOrTopicIdea: "Think from someone else's perspective",
+          upgradedExpression: "put oneself in sb's shoes",
+          meaning: "Natural canonical idiom for showing empathy in Part 2 & Part 3",
+        },
+        {
+          originalOrTopicIdea: "Don't believe everything immediately",
+          upgradedExpression: "take sth with a pinch of salt",
+          meaning: "C2 idiomatic expression for evaluating claims critically",
         },
       ];
 
@@ -335,6 +342,8 @@ export function evaluateSpeakingLocally(
           "Stress key content words (nouns, verbs, adjectives) to give your response natural IELTS rhythm.",
         ];
 
+  const detectedIdiomsList = detectCanonicalIdiomsInText(combined);
+
   return {
     overallBand,
     criteria: [
@@ -350,7 +359,11 @@ export function evaluateSpeakingLocally(
         criterion: "Lexical Resource (LR)",
         band: lrBand,
         feedback:
-          "Clear, appropriate vocabulary for the topic. Weaving in 1–2 topic-specific collocations or idioms from the Vocabulary Bank will raise this band.",
+          detectedIdiomsList.length > 0
+            ? `Strong idiomatic control—you naturally used ${detectedIdiomsList
+                .map((d) => `"${d.canonicalForm}"`)
+                .join(", ")}. Keep pairing canonical idioms with topic-specific collocations for Band 8.0+.`
+            : "Clear, appropriate vocabulary for the topic. Weaving in 1–2 topic-specific collocations or canonical idioms (e.g. 'put oneself in sb's shoes', 'take sth with a pinch of salt') will raise this band.",
       },
       {
         criterion: "Grammatical Range & Accuracy (GRA)",
@@ -377,13 +390,26 @@ export function evaluateSpeakingLocally(
       "Note: Pronunciation & intonation (P) are estimated from your text/transcript phrasing because live acoustic audio is not graded directly in text mode.",
     strengths: [
       `Stayed focused on "${shortTopic}" with genuine personal engagement.`,
-      discourseMarkers.length > 0
-        ? `Used natural linking expressions (${discourseMarkers.slice(0, 3).join(", ")}).`
-        : "Communicated your core message clearly and directly.",
+      detectedIdiomsList.length > 0
+        ? `Used natural idiomatic language: ${detectedIdiomsList
+            .map((d) => d.canonicalForm)
+            .join(", ")}.`
+        : discourseMarkers.length > 0
+          ? `Used natural linking expressions (${discourseMarkers.slice(0, 3).join(", ")}).`
+          : "Communicated your core message clearly and directly.",
     ],
     errors: detectErrorsInTranscript(cleanedResponses, shortTopic),
     suggestedCollocations,
     c1c2Upgrades,
+    detectedIdioms:
+      detectedIdiomsList.length > 0
+        ? detectedIdiomsList.map((d) => ({
+            canonicalForm: d.canonicalForm,
+            matchedSpan: d.matchedSpan,
+            meaningEn: d.meaningEn,
+            meaningVi: d.meaningVi,
+          }))
+        : undefined,
     sampleRewrite,
     encouragement:
       "Strong effort! Review the topic's Vocabulary & Structures panel and try one more turn using a new collocation.",

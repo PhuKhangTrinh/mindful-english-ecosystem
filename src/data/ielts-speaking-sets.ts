@@ -1,6 +1,14 @@
-import { IeltsSpeakingTopicSet } from "@/types";
+import { IeltsSpeakingTopicSet, IeltsVocabItem } from "@/types";
+import {
+  HIGH_BAND_LEXICAL_BANK,
+  toIeltsVocabItem,
+} from "./high-band-lexical-bank";
+import {
+  TOPIC_VOCABULARY_ENRICHMENT,
+  toEnrichedVocabItem,
+} from "./topic-vocabulary-enrichment";
 
-export const IELTS_SPEAKING_SETS: IeltsSpeakingTopicSet[] = [
+const BASE_IELTS_SPEAKING_SETS: IeltsSpeakingTopicSet[] = [
   {
     id: "holiday",
     topic: "Holiday",
@@ -1562,3 +1570,39 @@ export const IELTS_SPEAKING_SETS: IeltsSpeakingTopicSet[] = [
     ],
   },
 ];
+
+function mergeTopicWithHighBand(
+  set: IeltsSpeakingTopicSet
+): IeltsSpeakingTopicSet {
+  const highBandEntries = HIGH_BAND_LEXICAL_BANK.filter(
+    (entry) => entry.topic.toLowerCase() === set.topic.toLowerCase()
+  ).map(toIeltsVocabItem);
+
+  const vocabEnrichmentEntries = TOPIC_VOCABULARY_ENRICHMENT.filter(
+    (entry) => entry.topic.toLowerCase() === set.topic.toLowerCase()
+  ).map(toEnrichedVocabItem);
+
+  const allEnriched = [...vocabEnrichmentEntries, ...highBandEntries];
+
+  const byTerm = new Map<string, IeltsVocabItem>();
+  for (const item of set.vocabularyBank) {
+    byTerm.set(item.term.toLowerCase(), item);
+  }
+  for (const enriched of allEnriched) {
+    const key = enriched.term.toLowerCase();
+    const existing = byTerm.get(key);
+    byTerm.set(
+      key,
+      existing ? { ...existing, ...enriched, id: existing.id } : enriched
+    );
+  }
+
+  return {
+    ...set,
+    sourceTag: "IELTS Speaking Bank",
+    vocabularyBank: Array.from(byTerm.values()),
+  };
+}
+
+export const IELTS_SPEAKING_SETS: IeltsSpeakingTopicSet[] =
+  BASE_IELTS_SPEAKING_SETS.map(mergeTopicWithHighBand);

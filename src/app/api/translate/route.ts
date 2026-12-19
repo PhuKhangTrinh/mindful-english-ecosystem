@@ -1,6 +1,8 @@
 import { NextRequest, NextResponse } from "next/server";
 import { CURATED_ACADEMIC_LEXICON } from "@/data/academic-lexicon";
 import { INSPIRATIONAL_QUOTES } from "@/data/content";
+import { IDIOM_PHRASAL_BANK } from "@/data/idioms-phrasal-verbs";
+import { matchCanonicalIdiom } from "@/lib/idiomMatcher";
 import { TranslationResult } from "@/types";
 
 interface TranslateRequestBody {
@@ -39,6 +41,44 @@ export async function POST(req: NextRequest) {
     const cached = translationCache.get(cacheKey);
     if (cached) {
       return NextResponse.json(cached);
+    }
+
+    // Figurative idiom / phrasal verb match for EN -> VI (exact or canonicalized)
+    let detectedIdiom =
+      sourceLang === "en" ? matchCanonicalIdiom(text) ?? undefined : undefined;
+
+    if (sourceLang === "en" && targetLang === "vi") {
+      const idiomHit = IDIOM_PHRASAL_BANK.find(
+        (entry) => entry.term.toLowerCase() === text.toLowerCase()
+      );
+      if (idiomHit) {
+        const result: TranslationResult = {
+          sourceText: text,
+          translatedText: `${idiomHit.figurativeVietnamese} (${idiomHit.kind})`,
+          sourceLang,
+          targetLang,
+          source: "local-fallback",
+          note: `${idiomHit.grammarNote} Example: "${idiomHit.example}"`,
+          matchedIdiom: detectedIdiom,
+        };
+        translationCache.set(cacheKey, result);
+        return NextResponse.json(result);
+      }
+
+      const wordCount = text.split(/\s+/).filter(Boolean).length;
+      if (detectedIdiom && wordCount <= 8) {
+        const result: TranslationResult = {
+          sourceText: text,
+          translatedText: `${detectedIdiom.meaningVi} (${detectedIdiom.canonicalForm})`,
+          sourceLang,
+          targetLang,
+          source: "local-fallback",
+          note: `${detectedIdiom.usageNote} Example: "${detectedIdiom.exampleEn}"`,
+          matchedIdiom: detectedIdiom,
+        };
+        translationCache.set(cacheKey, result);
+        return NextResponse.json(result);
+      }
     }
 
     const geminiKey = process.env.GEMINI_API_KEY?.trim();
@@ -81,6 +121,7 @@ export async function POST(req: NextRequest) {
               sourceLang,
               targetLang,
               source: "gemini",
+              matchedIdiom: detectedIdiom,
             };
             translationCache.set(cacheKey, result);
             return NextResponse.json(result);
@@ -131,6 +172,7 @@ export async function POST(req: NextRequest) {
               sourceLang,
               targetLang,
               source: "openai",
+              matchedIdiom: detectedIdiom,
             };
             translationCache.set(cacheKey, result);
             return NextResponse.json(result);
@@ -169,6 +211,7 @@ export async function POST(req: NextRequest) {
               sourceLang,
               targetLang,
               source: "mymemory", // keep union compatibility while using GTX
+              matchedIdiom: detectedIdiom,
             };
             translationCache.set(cacheKey, result);
             return NextResponse.json(result);
@@ -205,6 +248,7 @@ export async function POST(req: NextRequest) {
             sourceLang,
             targetLang,
             source: "mymemory",
+            matchedIdiom: detectedIdiom,
           };
           translationCache.set(cacheKey, result);
           return NextResponse.json(result);

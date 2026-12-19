@@ -5,7 +5,7 @@ const CURATED_WORD_FAMILIES: WordFormationItem[][] = [
     { word: "inform", pos: "v", label: "inform (v)" },
     { word: "information", pos: "n", label: "information (n)" },
     { word: "informative", pos: "adj", label: "informative (adj)" },
-    { word: "informatively", pos: "adv", label: "informatively (adv)" },
+    { word: "uninformed", pos: "adj", label: "uninformed (adj)" },
     { word: "misinform", pos: "v", label: "misinform (v)" },
   ],
   [

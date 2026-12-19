@@ -4,6 +4,7 @@ import {
   findTopicSet,
   generateLocalExaminerTurn,
 } from "@/lib/ieltsCoachEngine";
+import { detectCanonicalIdiomsInText } from "@/lib/idiomMatcher";
 import { IeltsEvaluation, IeltsPart } from "@/types";
 
 interface IeltsCoachRequestBody {
@@ -71,14 +72,26 @@ function buildEvaluatePrompt(
         .join(", ")}`
     : "";
 
+  const userCombined = history
+    .filter((m) => m.role === "user")
+    .map((m) => m.text)
+    .join(" ");
+  const detectedIdioms = detectCanonicalIdiomsInText(userCombined);
+  const idiomHint =
+    detectedIdioms.length > 0
+      ? `\nCanonical Idioms Detected in Candidate Speech: ${detectedIdioms
+          .map((d) => `"${d.matchedSpan}" -> ${d.canonicalForm}`)
+          .join("; ")}`
+      : "";
+
   return `You are an authentic, fair IELTS Speaking Examiner grading a candidate's responses.
-Topic / Scenario: "${topic}"${vocabHint}
+Topic / Scenario: "${topic}"${vocabHint}${idiomHint}
 Transcript:
 ${transcript}
 
 IMPORTANT ASR & CONTEXT RECONSTRUCTION RULES:
 1. First perform Context-Aware Acoustic & Semantic Reconstruction: if an isolated word is clearly a speech-to-text phonetic mishearing given the surrounding syntax and question (e.g., "math" instead of "that" in "I think math...", or "tree" instead of "three" in "tree years"), recognize the learner's intended word in "cleanIntendedTranscript" and list it in "asrGlitchesDetected" with a gentle pronunciation tip (e.g., /ð/ vs /m/), WITHOUT unfairly penalizing Lexical Resource or Grammatical Range.
-2. Score fairly across the 4 official IELTS criteria: FC, LR, GRA, and P (explicitly note in "pronunciationNote" that P is estimated from text/transcript phrasing).
+2. Score fairly across the 4 official IELTS criteria: FC, LR, GRA, and P (explicitly note in "pronunciationNote" that P is estimated from text/transcript phrasing). If canonical idioms were used, praise them in Lexical Resource using their canonical dictionary form (e.g. "on the tip of sb's tongue"), and suggest 1-2 natural canonical idioms (sb/sth notation) in "c1c2Upgrades".
 
 Return STRICT valid JSON (no markdown fences):
 {
@@ -149,8 +162,23 @@ export async function POST(req: NextRequest) {
           if (rawText) {
             const parsed = JSON.parse(rawText);
             if (action === "evaluate") {
+              const userCombined = history
+                .filter((m) => m.role === "user")
+                .map((m) => m.text)
+                .join(" ");
+              const detected = detectCanonicalIdiomsInText(userCombined);
               const evaluation: IeltsEvaluation = {
                 ...parsed,
+                detectedIdioms:
+                  parsed.detectedIdioms ??
+                  (detected.length > 0
+                    ? detected.map((d) => ({
+                        canonicalForm: d.canonicalForm,
+                        matchedSpan: d.matchedSpan,
+                        meaningEn: d.meaningEn,
+                        meaningVi: d.meaningVi,
+                      }))
+                    : undefined),
                 source: "gemini",
               };
               return NextResponse.json({ evaluation });
@@ -194,8 +222,23 @@ export async function POST(req: NextRequest) {
           if (rawText) {
             const parsed = JSON.parse(rawText);
             if (action === "evaluate") {
+              const userCombined = history
+                .filter((m) => m.role === "user")
+                .map((m) => m.text)
+                .join(" ");
+              const detected = detectCanonicalIdiomsInText(userCombined);
               const evaluation: IeltsEvaluation = {
                 ...parsed,
+                detectedIdioms:
+                  parsed.detectedIdioms ??
+                  (detected.length > 0
+                    ? detected.map((d) => ({
+                        canonicalForm: d.canonicalForm,
+                        matchedSpan: d.matchedSpan,
+                        meaningEn: d.meaningEn,
+                        meaningVi: d.meaningVi,
+                      }))
+                    : undefined),
                 source: "openai",
               };
               return NextResponse.json({ evaluation });

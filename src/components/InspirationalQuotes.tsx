@@ -445,7 +445,7 @@ export default function InspirationalQuotes({
             Quotes &amp; Authentic IELTS Speaking Examiner
           </h2>
           <p className="text-sm text-slate-600">
-            Practice Ngoc Bach (2021) topic sets or custom topics with official 4-criteria IELTS grading on the left, and bilingual quotes on the right.
+            Practice curated IELTS Speaking topic sets or custom topics with official 4-criteria grading on the left, and bilingual quotes on the right.
           </p>
         </div>
 
@@ -493,7 +493,7 @@ export default function InspirationalQuotes({
                   IELTS Speaking Examiner AI
                 </h3>
                 <p className="text-xs text-slate-500">
-                  Ngoc Bach (2021) 20-topic bank • Custom topics • FC / LR / GRA / P
+                  20-topic IELTS bank • Custom topics • FC / LR / GRA / P
                 </p>
               </div>
             </div>
@@ -623,16 +623,16 @@ export default function InspirationalQuotes({
           {/* Topic Setup (when no active session) */}
           {!activeTopic ? (
             <div className="space-y-4">
-              {/* Curated Ngoc Bach Topic Selector */}
+              {/* Curated Topic Selector */}
               <div>
                 <label
-                  htmlFor="ngoc-bach-select"
+                  htmlFor="curated-topic-select"
                   className="block text-xs font-semibold text-slate-700 mb-1.5"
                 >
-                  Choose a Ngoc Bach (2021) Topic Set or Enter Custom Topic
+                  Choose a Curated Topic Set or Enter Custom Topic
                 </label>
                 <select
-                  id="ngoc-bach-select"
+                  id="curated-topic-select"
                   value={selectedSetId}
                   onChange={(e) => {
                     const val = e.target.value;
@@ -1021,6 +1021,49 @@ export default function InspirationalQuotes({
                       </div>
                     </div>
                   )}
+
+                  {/* Canonical Idioms Recognized in Speech */}
+                  {evaluation.detectedIdioms &&
+                    evaluation.detectedIdioms.length > 0 && (
+                      <div className="bg-amber-50/70 rounded-xl p-3 border border-amber-200 space-y-2">
+                        <p className="text-xs font-bold text-amber-900">
+                          Canonical Idioms Recognized in Your Speech
+                        </p>
+                        <div className="space-y-1.5">
+                          {evaluation.detectedIdioms.map((idItem, i) => (
+                            <div
+                              key={i}
+                              className="flex flex-wrap items-center justify-between gap-2 text-xs text-slate-700"
+                            >
+                              <div>
+                                <code className="font-bold text-slate-900 bg-white px-1.5 py-0.5 rounded border border-amber-200">
+                                  {idItem.canonicalForm}
+                                </code>{" "}
+                                <span className="text-slate-500">
+                                  (from “{idItem.matchedSpan}”) — {idItem.meaningVi}
+                                </span>
+                              </div>
+                              {onCollectVocab && (
+                                <button
+                                  type="button"
+                                  onClick={() =>
+                                    onCollectVocab({
+                                      front: idItem.canonicalForm,
+                                      back: `${idItem.meaningVi} (${idItem.meaningEn})`,
+                                      exampleOrNote: `Detected in IELTS Speaking: "${idItem.matchedSpan}"`,
+                                      registerOrCategory: "IELTS Idiom",
+                                    })
+                                  }
+                                  className="px-2 py-0.5 rounded-lg bg-amber-600 text-white text-[11px] font-semibold hover:bg-amber-700"
+                                >
+                                  + Collect
+                                </button>
+                              )}
+                            </div>
+                          ))}
+                        </div>
+                      </div>
+                    )}
 
                   {/* C1-C2 Upgrades */}
                   {evaluation.c1c2Upgrades.length > 0 && (

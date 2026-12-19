@@ -249,6 +249,61 @@ export interface DictionaryMeaning {
   antonyms: string[];
 }
 
+export interface DictionaryCollocation {
+  pattern: string; // e.g., "verb + noun", "adj + noun", "adv + adj", "prep + noun"
+  phrase: string;
+  vietnamese: string;
+  example: string;
+}
+
+export type LexicalEntryType = "idiom" | "collocation" | "phrasal_verb";
+export type LexicalRegister = "formal" | "neutral" | "informal";
+export type CefrLevel = "A1" | "A2" | "B1" | "B2" | "C1" | "C2";
+
+export interface TopicVocabEnrichmentItem {
+  id: string;
+  term: string;
+  ipa: string;
+  pos: "noun" | "verb" | "adjective" | "adverb";
+  cefr: CefrLevel;
+  meaningVi: string;
+  meaningEn: string;
+  wordForms?: string[];
+  topic: string;
+  exampleEn: string;
+  exampleVi: string;
+}
+
+export interface HighBandLexicalEntry {
+  id: string;
+  term: string;
+  ipa: string;
+  posOrType: LexicalEntryType;
+  register: LexicalRegister;
+  cefr: CefrLevel;
+  meaningVi: string;
+  meaningEn: string;
+  patternOrUsage: string;
+  topic: string;
+  exampleEn: string;
+  exampleVi: string;
+  commonPitfall: string;
+}
+
+export interface MatchedIdiomResult {
+  canonicalForm: string;
+  matchedSpan: string;
+  ipa: string;
+  register: "idiomatic" | "informal" | "neutral" | "formal";
+  cefr: CefrLevel;
+  meaningEn: string;
+  meaningVi: string;
+  usageNote: string;
+  exampleEn: string;
+  exampleVi: string;
+  patternOrSlotNote?: string;
+}
+
 export interface DictionaryLookupResult {
   word: string;
   found?: boolean;
@@ -257,7 +312,11 @@ export interface DictionaryLookupResult {
   usPhonetic?: string;
   audioUrl?: string;
   vietnameseSummary?: string;
+  grammarNote?: string;
+  matchedIdiom?: MatchedIdiomResult;
   meanings: DictionaryMeaning[];
+  collocations?: DictionaryCollocation[];
+  relatedHighBandEntries?: HighBandLexicalEntry[];
   wordFormationItems?: WordFormationItem[];
   wordFormationChain?: string;
   wordFormationHint?: string;
@@ -272,6 +331,7 @@ export interface TranslationResult {
   targetLang: "en" | "vi";
   source: "mymemory" | "gemini" | "openai" | "local-fallback";
   note?: string;
+  matchedIdiom?: MatchedIdiomResult;
 }
 
 export interface FlashcardDraftPrefill {
@@ -354,6 +414,12 @@ export interface IeltsEvaluation {
     upgradedExpression: string;
     meaning: string;
   }[];
+  detectedIdioms?: {
+    canonicalForm: string;
+    matchedSpan: string;
+    meaningEn: string;
+    meaningVi: string;
+  }[];
   sampleRewrite: string;
   encouragement: string;
   source: "gemini" | "openai" | "local-engine";
@@ -365,6 +431,16 @@ export interface IeltsVocabItem {
   type: "Collocation" | "Phrasal Verb" | "Idiom" | "Topic Vocab";
   meaning: string;
   example: string;
+  ipa?: string;
+  pos?: "noun" | "verb" | "adjective" | "adverb";
+  wordForms?: string[];
+  posOrType?: LexicalEntryType;
+  register?: LexicalRegister;
+  cefr?: CefrLevel;
+  meaningVi?: string;
+  patternOrUsage?: string;
+  exampleVi?: string;
+  commonPitfall?: string;
 }
 
 export interface IeltsStructureItem {
