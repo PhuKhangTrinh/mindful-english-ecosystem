@@ -2,14 +2,121 @@
 @tailwind components;
 @tailwind utilities;
 
+:root,
+[data-bg-theme="default"] {
+  --bg-page: #faf9f6;
+  --bg-sidebar: rgba(232, 240, 234, 0.72);
+  --bg-topbar: rgba(250, 249, 246, 0.88);
+  --bg-surface-soft: #f5f4ef;
+  --border-tint: #d1e2d5;
+  --text-ink: #1e293b;
+  --accent-primary: #4f8662;
+  --accent-soft: #e8f0ea;
+  --scrollbar-thumb: #d1e2d5;
+  --scrollbar-thumb-hover: #a8c9b0;
+}
+
+[data-bg-theme="blue"] {
+  --bg-page: #eff6ff;
+  --bg-sidebar: #dbeafe;
+  --bg-topbar: rgba(239, 246, 255, 0.9);
+  --bg-surface-soft: #e0f2fe;
+  --border-tint: #bfdbfe;
+  --text-ink: #0f172a;
+  --accent-primary: #2563eb;
+  --accent-soft: #dbeafe;
+  --scrollbar-thumb: #93c5fd;
+  --scrollbar-thumb-hover: #60a5fa;
+}
+
+[data-bg-theme="purple"] {
+  --bg-page: #f5f3ff;
+  --bg-sidebar: #ede9fe;
+  --bg-topbar: rgba(245, 243, 255, 0.9);
+  --bg-surface-soft: #ede9fe;
+  --border-tint: #ddd6fe;
+  --text-ink: #1e1b4b;
+  --accent-primary: #7c3aed;
+  --accent-soft: #ede9fe;
+  --scrollbar-thumb: #c4b5fd;
+  --scrollbar-thumb-hover: #a78bfa;
+}
+
+[data-bg-theme="yellow"] {
+  --bg-page: #fefce8;
+  --bg-sidebar: #fef9c3;
+  --bg-topbar: rgba(254, 252, 232, 0.92);
+  --bg-surface-soft: #fef9c3;
+  --border-tint: #fde68a;
+  --text-ink: #27272a;
+  --accent-primary: #d97706;
+  --accent-soft: #fef3c7;
+  --scrollbar-thumb: #fcd34d;
+  --scrollbar-thumb-hover: #f59e0b;
+}
+
+[data-bg-theme="red"] {
+  --bg-page: #fef2f2;
+  --bg-sidebar: #fee2e2;
+  --bg-topbar: rgba(254, 242, 242, 0.9);
+  --bg-surface-soft: #ffe4e6;
+  --border-tint: #fecaca;
+  --text-ink: #2a1215;
+  --accent-primary: #dc2626;
+  --accent-soft: #fee2e2;
+  --scrollbar-thumb: #fca5a5;
+  --scrollbar-thumb-hover: #f87171;
+}
+
+[data-bg-theme="pink"] {
+  --bg-page: #fdf2f8;
+  --bg-sidebar: #fce7f3;
+  --bg-topbar: rgba(253, 242, 248, 0.9);
+  --bg-surface-soft: #fce7f3;
+  --border-tint: #fbcfe8;
+  --text-ink: #3b0764;
+  --accent-primary: #db2777;
+  --accent-soft: #fce7f3;
+  --scrollbar-thumb: #f9a8d4;
+  --scrollbar-thumb-hover: #f472b6;
+}
+
 @layer base {
   html,
   body {
-    background-color: #faf9f6;
-    color: #1e293b;
+    background-color: var(--bg-page);
+    color: var(--text-ink);
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
+    transition: background-color 200ms ease, color 200ms ease;
   }
+}
+
+.theme-shell {
+  background-color: var(--bg-page);
+  color: var(--text-ink);
+  transition: background-color 200ms ease, color 200ms ease;
+}
+
+.theme-sidebar {
+  background-color: var(--bg-sidebar);
+  border-color: var(--border-tint);
+  transition: background-color 200ms ease, border-color 200ms ease;
+}
+
+.theme-topbar {
+  background-color: var(--bg-topbar);
+  border-color: var(--border-tint);
+  transition: background-color 200ms ease, border-color 200ms ease;
+}
+
+/* Harmonize nested ivory surfaces with active background theme while keeping white cards crisp */
+[data-bg-theme]:not([data-bg-theme="default"]) .bg-ivory-100 {
+  background-color: var(--bg-page) !important;
+}
+
+[data-bg-theme]:not([data-bg-theme="default"]) .border-sage-200 {
+  border-color: var(--border-tint);
 }
 
 /* Custom calm scrollbar */
@@ -19,16 +126,16 @@
 }
 
 ::-webkit-scrollbar-track {
-  background: #faf9f6;
+  background: var(--bg-page);
 }
 
 ::-webkit-scrollbar-thumb {
-  background: #d1e2d5;
+  background: var(--scrollbar-thumb);
   border-radius: 9999px;
 }
 
 ::-webkit-scrollbar-thumb:hover {
-  background: #a8c9b0;
+  background: var(--scrollbar-thumb-hover);
 }
 
 /* 3D flip card helpers */

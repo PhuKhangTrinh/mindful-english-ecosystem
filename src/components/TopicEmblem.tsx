@@ -181,6 +181,14 @@ export const TOPIC_VISUAL_THEMES: Record<string, TopicVisualTheme> = {
     iconTextClass: "text-orange-700",
     badgeClass: "bg-orange-50 text-orange-800 border-orange-200",
   },
+  history: {
+    displayTitle: "Heritage & History",
+    bgClass: "from-stone-100/90 to-ivory-100",
+    borderClass: "border-amber-300/80",
+    iconBgClass: "bg-amber-100",
+    iconTextClass: "text-amber-800",
+    badgeClass: "bg-amber-50 text-amber-900 border-amber-200",
+  },
 };
 
 export function getTopicVisualTheme(
@@ -392,6 +400,15 @@ export default function TopicEmblem({ topicId, size = "md" }: TopicEmblemProps) 
             <path d="M5 14H10L23 8V24L10 18H5V14Z" stroke="currentColor" strokeWidth="2" strokeLinejoin="round" />
             <path d="M9 18L11.5 25H14.5L12 18" stroke="currentColor" strokeWidth="1.8" strokeLinejoin="round" />
             <path d="M26 12.5C27.2 13.6 27.8 14.8 27.8 16C27.8 17.2 27.2 18.4 26 19.5" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" />
+          </svg>
+        );
+      case "history":
+        // Classical heritage pillars & pediment emblem
+        return (
+          <svg viewBox="0 0 32 32" fill="none" className={svgCls} aria-hidden="true">
+            <path d="M4 11L16 5L28 11H4Z" stroke="currentColor" strokeWidth="2" strokeLinejoin="round" />
+            <path d="M8 11V23M13.3 11V23M18.7 11V23M24 11V23" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
+            <path d="M4 23H28M3 26.5H29" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
           </svg>
         );
       default:

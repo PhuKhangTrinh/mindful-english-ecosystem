@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useRef } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import {
   HeartHandshake,
   MessageSquareHeart,
@@ -13,9 +13,17 @@ import {
   Upload,
   Sparkles,
   Flame,
+  Palette,
+  Check,
 } from "lucide-react";
 import { ComputedStreakSummary } from "@/lib/streak";
-import { NavTab } from "@/types";
+import {
+  applyBgThemeToDom,
+  BG_THEME_PRESETS,
+  loadBgTheme,
+  saveBgTheme,
+} from "@/lib/theme";
+import { BgThemeId, NavTab } from "@/types";
 
 interface NavigationShellProps {
   activeTab: NavTab;
@@ -90,6 +98,21 @@ export default function NavigationShell({
   children,
 }: NavigationShellProps) {
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const [bgTheme, setBgTheme] = useState<BgThemeId>("default");
+  const [mobileThemeOpen, setMobileThemeOpen] = useState(false);
+
+  useEffect(() => {
+    const saved = loadBgTheme();
+    setBgTheme(saved);
+    applyBgThemeToDom(saved);
+  }, []);
+
+  const handleSelectTheme = (theme: BgThemeId) => {
+    setBgTheme(theme);
+    saveBgTheme(theme);
+    applyBgThemeToDom(theme);
+    setMobileThemeOpen(false);
+  };
 
   const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -100,9 +123,9 @@ export default function NavigationShell({
   };
 
   return (
-    <div className="min-h-screen flex flex-col md:flex-row bg-ivory-100 text-slate-800">
+    <div className="min-h-screen flex flex-col md:flex-row theme-shell">
       {/* Desktop Sidebar */}
-      <aside className="hidden md:flex md:w-64 lg:w-72 flex-col justify-between bg-sage-100/70 border-r border-sage-200 p-5 shrink-0">
+      <aside className="hidden md:flex md:w-64 lg:w-72 flex-col justify-between theme-sidebar border-r p-5 shrink-0">
         <div>
           {/* Brand */}
           <div className="flex items-center gap-3 px-2 py-2 mb-6">
@@ -238,7 +261,7 @@ export default function NavigationShell({
       </aside>
 
       {/* Mobile Top Bar */}
-      <header className="md:hidden flex items-center justify-between px-4 py-3 bg-sage-100/80 border-b border-sage-200 sticky top-0 z-20 backdrop-blur-md">
+      <header className="md:hidden flex items-center justify-between px-4 py-3 theme-topbar border-b sticky top-0 z-20 backdrop-blur-md">
         <div className="flex items-center gap-2.5">
           <div className="w-8 h-8 rounded-xl bg-sage-500 text-white flex items-center justify-center">
             <Sparkles className="w-4 h-4" />
@@ -270,6 +293,15 @@ export default function NavigationShell({
             {streakSummary.currentStreak}d
           </button>
           <button
+            type="button"
+            onClick={() => setMobileThemeOpen((v) => !v)}
+            className="p-2 rounded-lg bg-white border border-sage-200 text-slate-700"
+            aria-label="Choose background theme"
+            aria-expanded={mobileThemeOpen}
+          >
+            <Palette className="w-4 h-4" />
+          </button>
+          <button
             onClick={onExportJson}
             className="p-2 rounded-lg bg-white border border-sage-200 text-slate-700"
             aria-label="Export JSON"
@@ -284,12 +316,96 @@ export default function NavigationShell({
             <Upload className="w-4 h-4" />
           </button>
         </div>
+
+        {mobileThemeOpen && (
+          <div className="absolute right-4 top-14 z-40 w-64 rounded-2xl bg-white border border-sage-200 shadow-calm p-3 space-y-2">
+            <p className="text-[11px] font-bold uppercase tracking-wide text-slate-500">
+              Background Theme
+            </p>
+            <div className="grid grid-cols-2 gap-1.5">
+              {BG_THEME_PRESETS.map((preset) => {
+                const isActive = bgTheme === preset.id;
+                return (
+                  <button
+                    key={preset.id}
+                    type="button"
+                    onClick={() => handleSelectTheme(preset.id)}
+                    aria-pressed={isActive}
+                    data-theme-option={preset.id}
+                    className={`flex items-center gap-2 px-2.5 py-1.5 rounded-xl border text-xs font-semibold transition ${
+                      isActive
+                        ? "border-slate-800 bg-slate-50 text-slate-900"
+                        : "border-sage-200 bg-white text-slate-700 hover:bg-slate-50"
+                    }`}
+                  >
+                    <span
+                      className="w-4 h-4 rounded-full border border-slate-300 shrink-0 flex items-center justify-center"
+                      style={{ backgroundColor: preset.swatchHex }}
+                    >
+                      {isActive && (
+                        <Check className="w-2.5 h-2.5 text-slate-800" />
+                      )}
+                    </span>
+                    <span className="truncate">{preset.label}</span>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        )}
       </header>
 
-      {/* Main Content */}
-      <main className="flex-1 min-w-0 pb-20 md:pb-6 p-4 md:p-6 lg:p-8 max-w-7xl w-full mx-auto">
-        {children}
-      </main>
+      {/* Main Content Area with Desktop Theme Bar */}
+      <div className="flex-1 min-w-0 flex flex-col">
+        <div className="hidden md:flex items-center justify-between px-6 lg:px-8 py-2.5 theme-topbar border-b sticky top-0 z-10 backdrop-blur-md">
+          <span className="text-xs font-medium text-slate-600">
+            Mindful English Ecosystem • MindfulTalk AI
+          </span>
+
+          <div
+            className="flex items-center gap-1.5"
+            role="group"
+            aria-label="Background color theme switcher"
+          >
+            <span className="inline-flex items-center gap-1 text-xs font-semibold text-slate-600 mr-1">
+              <Palette className="w-3.5 h-3.5 text-slate-500" />
+              Theme:
+            </span>
+            {BG_THEME_PRESETS.map((preset) => {
+              const isActive = bgTheme === preset.id;
+              return (
+                <button
+                  key={preset.id}
+                  type="button"
+                  onClick={() => handleSelectTheme(preset.id)}
+                  aria-pressed={isActive}
+                  data-theme-option={preset.id}
+                  title={`${preset.label} (${preset.viLabel})`}
+                  className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold border transition ${
+                    isActive
+                      ? "bg-white border-slate-800 text-slate-900 shadow-xs ring-1 ring-slate-800/20"
+                      : "bg-white/75 border-sage-200 text-slate-700 hover:bg-white"
+                  }`}
+                >
+                  <span
+                    className="w-3.5 h-3.5 rounded-full border border-slate-300 shrink-0 flex items-center justify-center"
+                    style={{ backgroundColor: preset.swatchHex }}
+                  >
+                    {isActive && (
+                      <Check className="w-2.5 h-2.5 text-slate-800" />
+                    )}
+                  </span>
+                  <span>{preset.label}</span>
+                </button>
+              );
+            })}
+          </div>
+        </div>
+
+        <main className="flex-1 min-w-0 pb-20 md:pb-6 p-4 md:p-6 lg:p-8 max-w-7xl w-full mx-auto">
+          {children}
+        </main>
+      </div>
 
       {/* Mobile Bottom Navigation */}
       <nav

@@ -16,7 +16,7 @@ export default function RootLayout({
 }>) {
   return (
     <html lang="en">
-      <body className="font-sans bg-ivory-100 text-slate-800 min-h-screen">
+      <body className="font-sans theme-shell min-h-screen">
         {children}
       </body>
     </html>

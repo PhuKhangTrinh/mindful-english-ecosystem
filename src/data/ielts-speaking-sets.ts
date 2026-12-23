@@ -7,6 +7,10 @@ import {
   TOPIC_VOCABULARY_ENRICHMENT,
   toEnrichedVocabItem,
 } from "./topic-vocabulary-enrichment";
+import {
+  CURATED_TOPIC_COLLOCATIONS,
+  toCuratedCollocationItem,
+} from "./ielts-collocations-enrichment";
 
 const BASE_IELTS_SPEAKING_SETS: IeltsSpeakingTopicSet[] = [
   {
@@ -1569,6 +1573,82 @@ const BASE_IELTS_SPEAKING_SETS: IeltsSpeakingTopicSet[] = [
       },
     ],
   },
+  {
+    id: "history",
+    topic: "History",
+    sourceTag: "IELTS Speaking Bank",
+    summary: "Cultural heritage, historical events, museums, and preserving the past.",
+    part1Questions: [
+      "Do you enjoy learning about history?",
+      "Have you ever visited a historical museum or heritage site?",
+      "What historical event from your country do you find most inspiring?",
+    ],
+    part2CueCard: {
+      prompt: "Describe a historical building or heritage site you have visited.",
+      bullets: [
+        "Where this place is located",
+        "When and why it was built",
+        "What you saw and learned there",
+        "And explain why it holds historical significance",
+      ],
+    },
+    part3Questions: [
+      "Why is it important for young people to connect with the past?",
+      "Should governments allocate more funding to preserve historical sites?",
+      "How can museums make historical narratives more engaging for children?",
+    ],
+    vocabularyBank: [
+      {
+        id: "hist-v-a1",
+        term: "museum",
+        type: "Topic Vocab",
+        pos: "noun",
+        cefr: "A1",
+        ipa: "/mjuˈziːəm/",
+        meaning: "A building where objects of historical, cultural, or scientific interest are displayed.",
+        meaningVi: "bảo tàng",
+        example: "Visiting the local history museum helped me picture daily life centuries ago.",
+        exampleVi: "Tham quan bảo tàng lịch sử địa phương giúp tôi hình dung cuộc sống nhiều thế kỷ trước.",
+        wordForms: ["museum (n)"],
+      },
+      {
+        id: "hist-v-b1",
+        term: "archaeology",
+        type: "Topic Vocab",
+        pos: "noun",
+        cefr: "B1",
+        ipa: "/ˌɑːkiˈɒlədʒi/",
+        meaning: "The study of human history through the excavation of sites and artifacts.",
+        meaningVi: "khảo cổ học",
+        example: "Archaeology helps uncover the past beyond written historical records.",
+        exampleVi: "Khảo cổ học giúp khám phá quá khứ vượt ra ngoài các tư liệu viết tay.",
+        wordForms: ["archaeology (n)", "archaeologist (n)", "archaeological (adj)"],
+      },
+    ],
+    structuresBank: [
+      {
+        id: "hist-s1",
+        pattern: "Without understanding [the historical context], it is difficult to appreciate...",
+        category: "Complex",
+        meaning: "Explains why past context matters in Part 3 answers",
+        example: "Without understanding the historical context, it is difficult to appreciate why this monument was built.",
+      },
+      {
+        id: "hist-s2",
+        pattern: "Not only do [heritage sites] preserve [cultural relics], but they also...",
+        category: "Inversion",
+        meaning: "Negative inversion highlighting dual cultural and educational value",
+        example: "Not only do heritage sites preserve cultural relics, but they also help younger generations connect with the past.",
+      },
+      {
+        id: "hist-s3",
+        pattern: "Were authorities to invest more in [preserving X], future generations would...",
+        category: "Hypothetical",
+        meaning: "Formal inverted second conditional for policy recommendations",
+        example: "Were authorities to invest more in preserving oral traditions, fewer local stories would be forgotten.",
+      },
+    ],
+  },
 ];
 
 function mergeTopicWithHighBand(
@@ -1582,7 +1662,15 @@ function mergeTopicWithHighBand(
     (entry) => entry.topic.toLowerCase() === set.topic.toLowerCase()
   ).map(toEnrichedVocabItem);
 
-  const allEnriched = [...vocabEnrichmentEntries, ...highBandEntries];
+  const curatedCollocations = CURATED_TOPIC_COLLOCATIONS.filter(
+    (entry) => entry.topicId.toLowerCase() === set.id.toLowerCase()
+  ).map(toCuratedCollocationItem);
+
+  const allEnriched = [
+    ...vocabEnrichmentEntries,
+    ...highBandEntries,
+    ...curatedCollocations,
+  ];
 
   const byTerm = new Map<string, IeltsVocabItem>();
   for (const item of set.vocabularyBank) {

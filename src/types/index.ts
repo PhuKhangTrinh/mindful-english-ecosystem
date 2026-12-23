@@ -7,6 +7,14 @@ export type NavTab =
   | "vocab-structures"
   | "dictionary";
 
+export type BgThemeId =
+  | "default"
+  | "blue"
+  | "purple"
+  | "yellow"
+  | "red"
+  | "pink";
+
 export type ScenarioId =
   | "group-discussion"
   | "talking-to-teacher"
